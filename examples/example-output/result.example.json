@@ -1,0 +1,288 @@
+{
+ "schema": "academic-deck-adapter/result/v1",
+ "case_id": "example-case-soil-moisture",
+ "run_id": "8f6582b927dfc927",
+ "generated_at": "2026-12-14T16:55:37+0800",
+ "status": "ok",
+ "summary": "build deck: 7 pages, 2 layouts, evidence anchors 11, render ok",
+ "deck": {
+  "path": "<run>/out/deck.pptx",
+  "exists": true,
+  "bytes": 47315,
+  "sha256": "60909539e6dc98dbcea0ac0f9f5888fe8076da5138a724bea8c3b8bfc9e5186a",
+  "slides": 7,
+  "title": "Two samples and one flight: a cheap soil-moisture survey",
+  "language": "en",
+  "mode": "build",
+  "template_source": "generated",
+  "template_path": "<run>/work/generated_template.pptx",
+  "source_deck": null,
+  "layout_per_page": [
+   "Title Slide",
+   "Title and Content",
+   "Title and Content",
+   "Title and Content",
+   "Title and Content",
+   "Title and Content",
+   "Title and Content"
+  ],
+  "page_count_target": 8,
+  "page_count_deviation": -1
+ },
+ "quality": {
+  "inheritance": {
+   "layouts_available": 11,
+   "chosen": {
+    "title": "Title Slide",
+    "section": "Title and Content",
+    "content": "Title and Content",
+    "two": "Two Content",
+    "picture": "Picture with Caption"
+   },
+   "pages_on_template_layout": 7,
+   "pages_with_placeholder_text": 7,
+   "fallback_shapes": 1,
+   "inheritance_violations": [],
+   "distinct_title_boxes": 2
+  },
+  "fit": {
+   "min_body_pt": 20.0,
+   "max_body_pt": 32.0,
+   "splits": 0,
+   "truncations": 0,
+   "pages_missing_notes": 0
+  },
+  "figures": {
+   "figure_pages": 0,
+   "max_aspect_deviation": 0.0,
+   "min_dpi": null
+  },
+  "rendering": {
+   "status": "ok",
+   "pages": 7,
+   "page_count_matches": true,
+   "text_recall_min": 0.9474,
+   "images_missing_pages": [],
+   "ink_within_page": true,
+   "font_substitutions": [],
+   "preview_pages": 7
+  },
+  "evidence": {
+   "anchors": 11,
+   "unverified_anchors": 0,
+   "verbatim_rate": 1.0,
+   "paper_verbatim_rate": 1.0,
+   "deck_traceable": 0,
+   "numbers_checked": {
+    "numbers": 15,
+    "traceable": 15,
+    "rate": 1.0,
+    "untraceable": []
+   },
+   "completeness": {
+    "applicable": false
+   },
+   "coverage": {
+    "roles": [
+     "title",
+     "section",
+     "content",
+     "content",
+     "content",
+     "content",
+     "section"
+    ],
+    "has_title": true,
+    "has_content": true,
+    "has_figure": false,
+    "has_table": true,
+    "has_closing": true,
+    "missing": []
+   }
+  }
+ },
+ "evidence": {
+  "map_path": "<run>/out/evidence_map.json",
+  "pages": 7,
+  "pages_with_sources": 6,
+  "anchors": 11,
+  "unverified_anchors": 0,
+  "figure_pages": 0
+ },
+ "contract": {
+  "source": "output_contract",
+  "requested_fields": [
+   "deck_path",
+   "evidence_map",
+   "render_status",
+   "slide_count",
+   "status",
+   "uncertainty"
+  ],
+  "satisfied_fields": [
+   "deck_path",
+   "evidence_map",
+   "render_status",
+   "slide_count",
+   "status",
+   "uncertainty"
+  ],
+  "unmapped_fields": []
+ },
+ "contract_echo": {
+  "deck_path": {
+   "value": "<run>/out/deck.pptx",
+   "mapped": true
+  },
+  "slide_count": {
+   "value": 7,
+   "mapped": true
+  },
+  "status": {
+   "value": "ok",
+   "mapped": true
+  },
+  "evidence_map": {
+   "value": {
+    "map_path": "<run>/out/evidence_map.json",
+    "pages": 7,
+    "pages_with_sources": 6,
+    "anchors": 11,
+    "unverified_anchors": 0,
+    "figure_pages": 0
+   },
+   "mapped": true
+  },
+  "render_status": {
+   "value": {
+    "status": "ok",
+    "pages": 7,
+    "page_count_matches": true,
+    "text_recall_min": 0.9474,
+    "images_missing_pages": [],
+    "ink_within_page": true,
+    "font_substitutions": [],
+    "preview_pages": 7
+   },
+   "mapped": true
+  },
+  "uncertainty": {
+   "value": [
+    "No pptx template was supplied by the case; a 16:9 master/layout template was generated and used, which is recorded as a fallback."
+   ],
+   "mapped": true
+  }
+ },
+ "artifacts": [
+  {
+   "name": "deck.pptx",
+   "path": "<run>/out/deck.pptx",
+   "exists": true,
+   "bytes": 47315,
+   "description": "editable presentation",
+   "sha256": "60909539e6dc98dbcea0ac0f9f5888fe8076da5138a724bea8c3b8bfc9e5186a"
+  },
+  {
+   "name": "deck.pdf",
+   "path": "<run>/out/deck.pdf",
+   "exists": true,
+   "bytes": 135604,
+   "description": "LibreOffice export used for the render checks",
+   "sha256": "71c33c691b84b962ffc77e5ea9e9af40a8923ef9c4c4bde27870726ef4388a14"
+  },
+  {
+   "name": "evidence_map.json",
+   "path": "<run>/out/evidence_map.json",
+   "exists": true,
+   "bytes": 6542,
+   "description": "page-level evidence mapping",
+   "sha256": "c61c8c833969d9410dd5fceb1a4ba0d7d39d14fd12466f2588c799e28b863ac2"
+  },
+  {
+   "name": "layout_audit.json",
+   "path": "<run>/out/layout_audit.json",
+   "exists": true,
+   "bytes": 7564,
+   "description": "layout inheritance audit",
+   "sha256": "07bf693a1f064b92dd383528fc3d393ae4cae07b2438c1f7658940c76a5d0dbf"
+  },
+  {
+   "name": "deviations.md",
+   "path": "<run>/out/deviations.md",
+   "exists": true,
+   "bytes": 737,
+   "description": "per-page deviations and decisions",
+   "sha256": "820b32258c39ad891a47e9507c77e4034f4ea6987234cb5f87889388eca4fbd7"
+  },
+  {
+   "name": "comparison.md",
+   "path": "<run>/out/comparison.md",
+   "exists": false,
+   "bytes": 0,
+   "description": "self-measured before/after table (migration runs)"
+  },
+  {
+   "name": "plan.json",
+   "path": "<run>/out/plan.json",
+   "exists": true,
+   "bytes": 8888,
+   "description": "page plan used to build the deck",
+   "sha256": "d9978d0f26d8e5b52a78c270b920ca876dbd9eaa3bdc64992cff7809149d9c37"
+  },
+  {
+   "name": "lint_report.json",
+   "path": "<run>/out/lint_report.json",
+   "exists": true,
+   "bytes": 980,
+   "description": "plan gate report",
+   "sha256": "2da1d065354ae85b5a677142ee688506bfa12a0614ad660cf76e4ecac00b324e"
+  },
+  {
+   "name": "render_report.json",
+   "path": "<run>/out/render_report.json",
+   "exists": true,
+   "bytes": 5465,
+   "description": "render verification report",
+   "sha256": "36e7f2d22e1b4ccb64fdd2b90f13a195d4690aa44635c2c3fe50dd0f4174ffe1"
+  }
+ ],
+ "uncertainty": [
+  "No pptx template was supplied by the case; a 16:9 master/layout template was generated and used, which is recorded as a fallback."
+ ],
+ "limitations": [
+  "Rendering checks require LibreOffice and poppler in the runtime image; when absent the check is recorded as unavailable rather than assumed passed.",
+  "Figure extraction uses embedded rasters when present; vector-only figures are rasterised from the page or represented by a caption card, and the method is recorded per page in evidence_map.json.",
+  "Subjective slide wording is limited to verbatim source sentences or migrated deck text; any paraphrase is flagged in the evidence map instead of being quoted."
+ ],
+ "changes": [
+  {
+   "page": 4,
+   "decision": "body-shortened-for-table"
+  }
+ ],
+ "errors": [],
+ "deck_path": "<run>/out/deck.pptx",
+ "slide_count": 7,
+ "evidence_map": {
+  "map_path": "<run>/out/evidence_map.json",
+  "pages": 7,
+  "pages_with_sources": 6,
+  "anchors": 11,
+  "unverified_anchors": 0,
+  "figure_pages": 0
+ },
+ "render_status": {
+  "status": "ok",
+  "pages": 7,
+  "page_count_matches": true,
+  "text_recall_min": 0.9474,
+  "images_missing_pages": [],
+  "ink_within_page": true,
+  "font_substitutions": [],
+  "preview_pages": 7
+ },
+ "_example": {
+  "note": "Trimmed example output of the bundled synthetic case (examples/example-case). Binary artefacts (deck.pptx, deck.pdf, previews/) are omitted from the repository because the submission must stay text-only; every number below was produced by the scripts.",
+  "command": "python scripts/run_case.py --case examples/example-case/case.json --work <run>/work --out <run>/out --plan examples/example-case/plan.example.json"
+ }
+}
