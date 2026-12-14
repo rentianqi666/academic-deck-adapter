@@ -1,0 +1,200 @@
+{
+ "schema": "deck_plan/v1",
+ "case_id": "example-case-soil-moisture",
+ "meta": {
+  "title": "Two samples and one flight: a cheap soil-moisture survey",
+  "subtitle": "Example Author A, Example Author B - Example Institute (demo data)",
+  "footer": "Two samples and one flight",
+  "language": "en",
+  "audience": "internal lab meeting",
+  "duration_min": 10
+ },
+ "slides": [
+  {
+   "id": "s01",
+   "role": "title",
+   "title": "Two samples and one flight: a cheap soil-moisture survey",
+   "subtitle": "Example Author A, Example Author B - Example Institute (demo data)",
+   "notes": "Cover: state the question, the field site and the time budget (10 minutes)."
+  },
+  {
+   "id": "s02",
+   "role": "section",
+   "title": "Research question",
+   "bullets": [
+    {
+     "text": "Can a two-sample calibration plus one drone flight be accurate enough for irrigation scheduling on small plots?",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "1 Introduction",
+       "quote": "can a two-sample calibration, combined with one drone flight, be accurate enough for irrigation scheduling on small plots"
+      }
+     ]
+    }
+   ],
+   "notes": "Page 2: the question is deliberately narrow - small plots, one farm, one season."
+  },
+  {
+   "id": "s03",
+   "role": "content",
+   "title": "Methods",
+   "bullets": [
+    {
+     "text": "Four plots of 0.25 hectare, 240 probe readings per plot on a 5 m grid at 5 cm and 20 cm depth.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "2 Methods",
+       "quote": "Each plot received 240 probe readings on a 5 m grid at two depths (5 cm and 20 cm)"
+      }
+     ]
+    },
+    {
+     "text": "One fixed-wing flight at 60 m with a multispectral camera; surface temperature on every twentieth grid point.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "2 Methods",
+       "quote": "we flew a fixed-wing drone at 60 m above ground with a multispectral camera"
+      }
+     ]
+    },
+    {
+     "text": "**Two calibration samples per plot**, fitted with a deliberately linear model so the samples stay identifiable.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "2 Methods",
+       "quote": "Calibration used two samples per plot, taken at the plot corners and measured gravimetrically"
+      }
+     ]
+    }
+   ],
+   "notes": "Page 3: emphasise why the model is kept linear - it is a design constraint, not laziness."
+  },
+  {
+   "id": "s04",
+   "role": "content",
+   "title": "Results: accuracy",
+   "bullets": [
+    {
+     "text": "Root mean square error 0.028 m3/m3 at 5 cm and 0.031 m3/m3 at 20 cm; bias below 0.004 m3/m3 in every plot.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "3 Results",
+       "quote": "Root mean square error was 0.028 m3/m3 at 5 cm depth and 0.031 m3/m3 at 20 cm depth"
+      }
+     ]
+    }
+   ],
+   "table": {
+    "header": ["plot", "readings", "RMSE", "bias"],
+    "rows": [
+     ["A", "60", "0.027", "0.002"],
+     ["B", "60", "0.030", "-0.003"],
+     ["C", "60", "0.031", "0.004"],
+     ["D", "60", "0.028", "0.001"]
+    ],
+    "note": "verbatim from Table 1"
+   },
+   "notes": "Page 4: the per-plot table is the honest version - the aggregate hides the spread."
+  },
+  {
+   "id": "s05",
+   "role": "content",
+   "title": "Results: time saved",
+   "bullets": [
+    {
+     "text": "Field time fell from 92 minutes per hectare to 57 minutes per hectare, a reduction of 38%.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "3 Results",
+       "quote": "Field time fell from 92 minutes per hectare to 57 minutes per hectare, a reduction of 38%"
+      }
+     ]
+    },
+    {
+     "text": "Figure 2 shows the per-plot split over three repetitions.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "3 Results",
+       "quote": "Figure 2. Field time per hectare for the hand-held survey and the fused workflow, split by plot"
+      }
+     ]
+    }
+   ],
+   "notes": "Page 5: point at Figure 2 when saying 38%; do not read the error bars out loud."
+  },
+  {
+   "id": "s06",
+   "role": "content",
+   "title": "Limitations",
+   "bullets": [
+    {
+     "text": "One farm, one season; only two survey days followed rainfall above 10 mm, so crusted surfaces are under-represented.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "5 Limitations",
+       "quote": "only two survey days followed rainfall above 10 mm, so the retrieval may degrade there"
+      }
+     ]
+    },
+    {
+     "text": "The reference probe itself carries an uncertainty of about 0.02 m3/m3 - the same order as the between-plot differences.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "4 Discussion",
+       "quote": "the reference probe itself carries an uncertainty of about 0.02 m3/m3"
+      }
+     ]
+    }
+   ],
+   "notes": "Page 6: say the reference uncertainty out loud; it bounds every claim on the previous page."
+  },
+  {
+   "id": "s07",
+   "role": "section",
+   "title": "Take-aways",
+   "bullets": [
+    {
+     "text": "Two samples plus one flight: 38% less field time and RMSE near 0.03 m3/m3 on four plots.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "6 Conclusion",
+       "quote": "A two-sample calibration with one drone flight reduced field time by 38% while holding root-mean-square error near 0.03 m3/m3"
+      }
+     ]
+    },
+    {
+     "text": "Next campaign: denser rainfall sampling on crusted and waterlogged surfaces.",
+     "level": 0,
+     "evidence": [
+      {
+       "page": 1,
+       "section": "6 Conclusion",
+       "quote": "its main open question is behaviour on crusted and waterlogged surfaces"
+      }
+     ]
+    }
+   ],
+   "notes": "Page 7: close on the open question, not on the number."
+  }
+ ]
+}
