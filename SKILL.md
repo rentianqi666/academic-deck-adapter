@@ -28,6 +28,9 @@ scientific claims.
 ## Quick start
 
 ```bash
+# environment check (skip when the runtime image already ships these)
+python -c "import pptx, PIL; print('deps ok')" || python3 -c "import pptx, PIL; print('deps ok')"
+
 # one command: case.json -> deck + evidence map + result.json
 python scripts/run_case.py --case /input/case.json --work /app/work --out /app/output
 
@@ -43,6 +46,12 @@ python scripts/run_case.py --case /input/case.json --work /app/work --out /app/o
 `python scripts/selftest.py` runs five synthetic scenarios (build, migrate, reflow,
 no-template, CJK) and asserts the promises below; see `references/quality-checklist.md`
 for the expected numbers.
+
+`python` here means whichever of `python3` / `python` the runtime provides. The
+scripts need the standard library plus `python-pptx` and `Pillow` (`pypdf` is
+optional, used when it is installed). LibreOffice (`soffice`) and poppler
+(`pdftoppm`, `pdftotext`) are optional: without them the deck and every audit are
+still produced, and `render_report.json` records exactly which checks were skipped.
 
 ## Inputs
 
