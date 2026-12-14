@@ -1,0 +1,122 @@
+{
+ "schema": "render_report/v1",
+ "pptx": "<run>/work/deck.pptx",
+ "pptx_bytes": 47315,
+ "pptx_sha256": "60909539e6dc98dbcea0ac0f9f5888fe8076da5138a724bea8c3b8bfc9e5186a",
+ "slides": 7,
+ "requested_typefaces": [
+  "Arial",
+  "Calibri",
+  "Microsoft YaHei"
+ ],
+ "pdf": "<run>/work/render/deck.pdf",
+ "pdf_pages": 7,
+ "raster_pages": 7,
+ "checks": {
+  "pdf_page_count_matches": true,
+  "text_pages_ok": 7,
+  "text_pages_total": 7,
+  "text_recall_min": 0.9474,
+  "images_present": true,
+  "images_missing_pages": [],
+  "figure_pages": [],
+  "fonts_embedded": [
+   "BAAAAA+Calibri",
+   "CAAAAA+Calibri",
+   "DAAAAA+Calibri",
+   "EAAAAA+ArialMT",
+   "FAAAAA+Calibri",
+   "GAAAAA+Calibri",
+   "HAAAAA+Calibri-Bold",
+   "IAAAAA+Calibri-Bold",
+   "JAAAAA+Calibri"
+  ],
+  "font_substitutions": [],
+  "font_compatible_substitutes": [
+   "BAAAAA+Calibri",
+   "CAAAAA+Calibri",
+   "DAAAAA+Calibri",
+   "EAAAAA+ArialMT",
+   "FAAAAA+Calibri",
+   "GAAAAA+Calibri",
+   "HAAAAA+Calibri-Bold",
+   "IAAAAA+Calibri-Bold",
+   "JAAAAA+Calibri"
+  ],
+  "font_substitution_suspected": [],
+  "title_rendered_pages": 7,
+  "ink_checked_pages": 7,
+  "ink_within_page": true,
+  "ink_issues": [],
+  "preview_pages": 7
+ },
+ "pages": [
+  {
+   "page": 1,
+   "layout": "Title Slide",
+   "pptx_tokens": 19,
+   "pdf_tokens": 19,
+   "text_recall": 0.9474,
+   "title_recall": 0.8889,
+   "pdf_images": 0,
+   "pdf_fonts": [
+    "BAAAAA+Calibri",
+    "CAAAAA+Calibri",
+    "DAAAAA+Calibri",
+    "EAAAAA+ArialMT",
+    "FAAAAA+Calibri",
+    "GAAAAA+Calibri",
+    "HAAAAA+Calibri-Bold",
+    "IAAAAA+Calibri-Bold",
+    "JAAAAA+Calibri"
+   ],
+   "ink": {
+    "blank": false,
+    "margins_pct": {
+     "left": 11.86,
+     "top": 31.76,
+     "right": 12.34,
+     "bottom": 43.76
+    }
+   },
+   "preview": "page-1.png"
+  },
+  {
+   "page": 2,
+   "layout": "Title and Content",
+   "pptx_tokens": 25,
+   "pdf_tokens": 25,
+   "text_recall": 1.0,
+   "title_recall": 1.0,
+   "pdf_images": 0,
+   "pdf_fonts": [
+    "BAAAAA+Calibri",
+    "CAAAAA+Calibri",
+    "DAAAAA+Calibri",
+    "EAAAAA+ArialMT",
+    "FAAAAA+Calibri",
+    "GAAAAA+Calibri",
+    "HAAAAA+Calibri-Bold",
+    "IAAAAA+Calibri-Bold",
+    "JAAAAA+Calibri"
+   ],
+   "ink": {
+    "blank": false,
+    "margins_pct": {
+     "left": 5.59,
+     "top": 11.39,
+     "right": 7.7,
+     "bottom": 3.76
+    }
+   },
+   "preview": "page-2.png"
+  }
+ ],
+ "status": "ok",
+ "generated_at": "2026-12-14T16:55:21+0800",
+ "pdf_bytes": 135604,
+ "pdf_sha256": "71c33c691b84b962ffc77e5ea9e9af40a8923ef9c4c4bde27870726ef4388a14",
+ "_example": {
+  "note": "First two pages only."
+ }
+}
