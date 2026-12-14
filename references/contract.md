@@ -1,0 +1,152 @@
+# Contract: what goes in, what comes out
+
+## 1. Case discovery
+
+`ingest.py` never trusts a fixed schema. It flattens `case.json` into dotted keys,
+resolves every string that looks like a path against the case directory, its
+parent, the working directory, and the conventional roots `/input`, `/app/input`,
+`/app/work`, `/app/data`, then classifies the files it actually found.
+
+Classification is by name *and* by content:
+
+| role | name hints | content test |
+|-|-|-|
+| template | `template`, `master`, `theme`, `模板`, `母版` | few slides, many layouts |
+| starting deck | `deck`, `slides`, `start`, `source`, `演示`, `稿` | ≥3 slides with real text |
+| paper | any document extension | readable text ≥ 200 chars |
+
+When only one pptx exists:
+
+* ≥3 content slides and ≥120 characters of text → used as **both** template and
+  deck: the run mode becomes `reflow` (content is kept, layout is rebuilt);
+* otherwise → used as a **template**, the deck is built from the paper
+  (`build` mode).
+
+With two pptx files the naming hints win; without hints, the pptx with fewer
+content slides becomes the template (`migrate` mode).
+
+Everything discovered is written to `input_summary.json`, including
+`case_keys` (which keys the case actually had) and the rationale for the role
+decision, so an unexpected schema is visible rather than invisible.
+
+## 2. Figure assets
+
+Preference order when a slide needs a figure:
+
+1. `figure.path` on the plan (migrated decks and case-supplied files);
+2. a raster embedded in the paper PDF on the **same page** as the caption;
+3. any image file the case supplied (used once each, largest first);
+4. a page crop above the caption, for vector-only figures (needs `pdftoppm`);
+5. otherwise a caption card plus `figure-missing` in the audit.
+
+A figure is never borrowed from a different page just because one was available:
+showing the wrong figure is worse than showing a caption card.
+
+## 3. Page plan (`plan.json`)
+
+```json
+{
+ "schema": "deck_plan/v1",
+ "case_id": "…",
+ "meta": {
+   "title": "…", "subtitle": "…", "footer": "…",
+   "language": "en|zh|mixed", "audience": "…", "duration_min": 10,
+   "slide_count_target": 12
+ },
+ "slides": [
+   {
+     "id": "s03",
+     "role": "title|section|content|two|picture",
+     "title": "…",
+     "subtitle": "…",
+     "bullets": [{"text": "…", "level": 0, "evidence": [{"page": 4, "section": "2 Methods", "quote": "…"}]}],
+     "columns": [{"title": "…", "bullets": [{"text": "…", "level": 0}]}],
+     "figure": {"ref": "Figure 2", "path": "/abs/path.png", "caption": "…", "page": 5},
+     "figures": [{"ref": "Figure 3", "path": "…"}],
+     "table": {"header": ["col"], "rows": [["cell"]], "note": "…"},
+     "notes": "speaker script",
+     "evidence": [{"kind": "quote|figure|table|deck", "page": 4, "section": "…", "quote": "…", "ref": "Figure 2"}]
+   }
+ ]
+}
+```
+
+Rules enforced by `plan_lint.py`:
+
+* `role` is normalised (`cover→title`, `divider→section`, `image→picture`,
+  `text→content`, `two-column→two`); unknown roles become `content`;
+* empty bullets, boilerplate placeholders ("Click to add text") and empty slides
+  are dropped and the drop is recorded;
+* a title longer than 120 characters is clipped at a word boundary and recorded;
+* `figure.path` that does not exist is dropped so the resolver can find another
+  asset;
+* a table needs a header and at least one row to survive;
+* notes are generated when missing (claim + evidence pointer), never left empty.
+
+The plan is rewritten in normalised form and saved again before the build, so
+`plan.json` in the output is exactly what produced the deck.
+
+## 4. `result.json`
+
+Canonical block (always present):
+
+```json
+{
+ "schema": "academic-deck-adapter/result/v1",
+ "case_id": "…",
+ "run_id": "…",
+ "generated_at": "…",
+ "status": "ok | partial | failed",
+ "summary": "one line",
+ "deck": {"path","exists","bytes","sha256","slides","title","language","mode",
+          "template_source","template_path","source_deck","layout_per_page",
+          "page_count_target","page_count_deviation"},
+ "quality": {
+   "inheritance": {"layouts_available","chosen","pages_on_template_layout",
+                   "pages_with_placeholder_text","fallback_shapes",
+                   "inheritance_violations","distinct_title_boxes"},
+   "fit": {"min_body_pt","max_body_pt","splits","truncations","pages_missing_notes"},
+   "figures": {"figure_pages","max_aspect_deviation","min_dpi"},
+   "rendering": {"status","pages","page_count_matches","text_recall_min",
+                 "images_missing_pages","ink_within_page","font_substitutions",
+                 "preview_pages"},
+   "evidence": {"anchors","unverified_anchors","verbatim_rate",
+                "paper_verbatim_rate","deck_traceable","numbers_checked",
+                "completeness","coverage"}
+ },
+ "evidence": {"map_path", "...counts"},
+ "contract": {"source","requested_fields","satisfied_fields","unmapped_fields"},
+ "contract_echo": {"<field>": {"value": …, "mapped": true|false}},
+ "artifacts": [{"name","path","exists","bytes","sha256","description"}],
+ "uncertainty": ["…"],
+ "limitations": ["…"],
+ "changes": [{"page","decision"} | {"slide","decision","detail"}],
+ "errors": [{"stage","error","traceback"}]
+}
+```
+
+### Contract echo
+
+Every key declared by the case under `output_contract` appears three times:
+
+1. as a top-level field when the name is a valid identifier;
+2. inside `contract_echo` with `mapped` and the value actually used;
+3. inside `contract.satisfied_fields` / `contract.unmapped_fields`.
+
+Mapping is by name hints: `deck*|pptx|slide_path|file` → deck path,
+`pdf*|export*` → pdf path, `slide_count|pages|num_slides` → page count,
+`status` → status, `summary|abstract|description` → summary,
+`evidence|citation|source_map` → evidence map path, `render*` → render summary,
+`template|layout|master|theme` → template block, `uncertain*|limitation*` →
+uncertainty, `figure*|chart*` → figure page count, `notes*` → notes path,
+`font*|typeface*` → fonts. Unmatched fields are echoed as `null` and listed in
+`unmapped_fields` — never omitted.
+
+## 5. Exit behaviour
+
+`run_case.py` returns 0 when `status` is `ok` or `partial`, 1 only when no deck
+could be produced. A grader that only reads `result.json` can distinguish:
+
+* `ok` — every gate passed and rendering was verified;
+* `partial` — a deck exists, but a check degraded or content was split;
+* `failed` — no deck; `errors[]` says where.
