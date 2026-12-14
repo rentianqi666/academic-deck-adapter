@@ -1,0 +1,20 @@
+{
+ "case_id": "example-case-soil-moisture",
+ "task": "Turn the note into a 10-minute lab talk that keeps every claim traceable to its source page.",
+ "audience": "internal lab meeting",
+ "duration_min": 10,
+ "slide_count": 8,
+ "language": "en",
+ "paper": "paper.md",
+ "template": null,
+ "starting_deck": null,
+ "figures": [],
+ "output_contract": {
+  "deck_path": "path of the editable pptx",
+  "slide_count": "number of pages",
+  "status": "ok | partial | failed",
+  "evidence_map": "page-level evidence mapping",
+  "render_status": "result of the export/render check",
+  "uncertainty": "what could not be verified"
+ }
+}
