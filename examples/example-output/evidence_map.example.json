@@ -1,0 +1,58 @@
+{
+ "schema": "evidence_map/v1",
+ "case_id": "example-case-soil-moisture",
+ "paper": {
+  "name": "paper.md",
+  "pages": 1,
+  "kind": "md",
+  "figures": 2,
+  "tables": 1
+ },
+ "counts": {
+  "pages": 7,
+  "pages_with_sources": 6,
+  "anchors": 11,
+  "unverified_anchors": 0,
+  "figure_pages": 0
+ },
+ "pages": [
+  {
+   "page": 1,
+   "slide_id": "s01",
+   "source_slide": null,
+   "role": "title",
+   "title": "Two samples and one flight: a cheap soil-moisture survey",
+   "layout": "Title Slide",
+   "claim": "Two samples and one flight: a cheap soil-moisture survey",
+   "sources": [],
+   "figure": null,
+   "speaker_notes": "Cover: state the question, the field site and the time budget (10 minutes).",
+   "deviations": []
+  },
+  {
+   "page": 2,
+   "slide_id": "s02",
+   "source_slide": null,
+   "role": "section",
+   "title": "Research question",
+   "layout": "Title and Content",
+   "claim": "Research question Can a two-sample calibration plus one drone flight be accurate enough for irrigation scheduling on small plots?",
+   "sources": [
+    {
+     "kind": "quote",
+     "page": 1,
+     "section": "1 Introduction",
+     "ref": null,
+     "quote": "can a two-sample calibration, combined with one drone flight, be accurate enough for irrigation scheduling on small plots",
+     "verification": "exact"
+    }
+   ],
+   "figure": null,
+   "speaker_notes": "Page 2: the question is deliberately narrow - small plots, one farm, one season.",
+   "deviations": []
+  }
+ ],
+ "_example": {
+  "note": "First two pages only; the full map has one entry per page."
+ }
+}
