@@ -167,32 +167,120 @@ def classify_pptx(path: str) -> dict:
     return info
 
 
-def decide_roles(pptx_infos: list, flat: dict) -> dict:
-    """Return {template: path|None, deck: path|None, rationale: [...]}."""
-    rationale = []
+def _explicit_pptx_refs(flat: dict, roots: list) -> dict:
+    """Pptx paths named by explicit case fields (template / deck / starting_deck ...)."""
+    found = {"template": [], "deck": []}
+    for dotted, value in flat.items():
+        if not isinstance(value, str) or dotted.startswith("__"):
+            continue
+        low = dotted.lower()
+        if any(word in low for word in ("template", "母版", "模板", "theme")):
+            bucket = "template"
+        elif any(word in low for word in ("deck", "starting", "start", "source_deck",
+                                          "existing", "旧稿", "演示", "起始")):
+            bucket = "deck"
+        else:
+            continue
+        if not value.strip().lower().endswith((".pptx", ".pptm")):
+            continue
+        parsed = resolve_file(value, roots)
+        if parsed and os.path.splitext(parsed)[1].lower() in SLIDE_EXT:
+            found[bucket].append(os.path.abspath(parsed))
+    return found
+
+
+def _task_md_hints(task_text: str, roots: list) -> dict:
+    """Pptx files mentioned in task.md, classified by the wording of their line."""
+    hints = {"template": [], "deck": [], "mentioned": []}
+    for line in (task_text or "").splitlines():
+        low = line.lower()
+        for match in re.finditer(r'([^\s`"\'()\[\]]+\.pptx)', line, re.IGNORECASE):
+            resolved = resolve_file(match.group(1), roots)
+            if not resolved:
+                continue
+            resolved = os.path.abspath(resolved)
+            hints["mentioned"].append(resolved)
+            if any(word in low for word in ("template", "模板", "母版")):
+                hints["template"].append(resolved)
+            elif any(word in low for word in ("deck", "starting", "start", "existing",
+                                              "旧稿", "起始", "演示")):
+                hints["deck"].append(resolved)
+    return hints
+
+
+def decide_roles(pptx_infos: list, flat: dict, roots=None, task_text: str = "") -> dict:
+    """Decide which pptx is the template and which is the starting deck.
+
+    Priority: explicit case field -> task.md mention -> filename hint -> content
+    heuristics. The source of every decision is recorded; when two or more pptx
+    files are plausible and only content heuristics separated them, the result is
+    flagged ``ambiguous`` instead of pretending to be certain.
+    """
+    rationale: list = []
+    sources: dict = {}
     if not pptx_infos:
-        return {"template": None, "deck": None, "rationale": ["no pptx supplied; template will be generated"]}
+        return {"template": None, "deck": None,
+                "rationale": ["no pptx supplied; template will be generated"],
+                "decision_source": {}, "ambiguous": False, "inventory": pptx_infos}
 
-    def named(info, words):
-        low = (info["name"] + " " + json.dumps(flat, ensure_ascii=False)[:0]).lower()
-        return any(word in low for word in words)
+    roots = roots or []
+    by_path = {info["path"]: info for info in pptx_infos}
+    explicit = _explicit_pptx_refs(flat, roots)
+    hints = _task_md_hints(task_text, roots) if task_text else {"template": [], "deck": []}
 
-    templates = [i for i in pptx_infos if any(w in i["name"].lower() for w in ("template", "master", "theme", "模板", "母版"))]
-    decks = [i for i in pptx_infos if any(w in i["name"].lower() for w in ("deck", "slides", "slide", "start", "source", "稿", "演示"))]
+    def first_known(candidates):
+        for path in candidates:
+            if path in by_path:
+                return path
+        return None
 
-    template = templates[0] if templates else None
-    deck = decks[0] if decks else None
+    template_path = first_known(explicit["template"])
+    if template_path:
+        sources["template"] = "explicit case field"
+    deck_path = first_known(explicit["deck"])
+    if deck_path:
+        sources["deck"] = "explicit case field"
+    if not template_path:
+        template_path = first_known(hints.get("template", []))
+        if template_path:
+            sources["template"] = "task.md mention"
+    if not deck_path:
+        deck_path = first_known(hints.get("deck", []))
+        if deck_path:
+            sources["deck"] = "task.md mention"
+    if not template_path:
+        for info in pptx_infos:
+            if any(w in info["name"].lower()
+                   for w in ("template", "master", "theme", "模板", "母版")):
+                template_path = info["path"]
+                sources["template"] = "filename hint"
+                break
+    if not deck_path:
+        for info in pptx_infos:
+            if any(w in info["name"].lower()
+                   for w in ("deck", "slides", "start", "source", "稿", "演示")):
+                deck_path = info["path"]
+                sources["deck"] = "filename hint"
+                break
+
+    template = by_path.get(template_path) if template_path else None
+    deck = by_path.get(deck_path) if deck_path else None
 
     if template and deck and template["path"] == deck["path"]:
+        rationale.append("both roles matched the same file: keeping deck only "
+                         "would lose content, so reflow-in-place is used")
         deck = None
+        sources.pop("deck", None)
 
     if template is None and deck is not None:
         others = [i for i in pptx_infos if i["path"] != deck["path"]]
         if others:
             template = others[0]
-            rationale.append("template chosen by elimination (deck matched by name)")
+            sources["template"] = "elimination (deck identified)"
+            rationale.append("template chosen by elimination (deck matched)")
         elif deck["slides"] >= 3 and deck["text_chars"] >= 120:
             template = deck
+            sources["template"] = "same pptx (reflow)"
             rationale.append("single pptx with real content: used as both template and starting deck")
 
     if template is None and deck is None:
@@ -200,9 +288,11 @@ def decide_roles(pptx_infos: list, flat: dict) -> dict:
             only = pptx_infos[0]
             if only["slides"] >= 3 and only["text_chars"] >= 120:
                 template = deck = only
+                sources["template"] = sources["deck"] = "content heuristic (single ppTx, reflow)"
                 rationale.append("single pptx, >=3 content slides: in-place reflow migration")
             else:
                 template = only
+                sources["template"] = "content heuristic (single pptx, looks like a template)"
                 rationale.append("single pptx looks like a layout template: build from paper")
         else:
             info_sorted = sorted(pptx_infos, key=lambda i: (i["slides"], -i["layouts"]))
@@ -210,14 +300,26 @@ def decide_roles(pptx_infos: list, flat: dict) -> dict:
             deck = sorted(pptx_infos, key=lambda i: -i["text_chars"])[0]
             if template["path"] == deck["path"]:
                 deck = None
+            sources["template"] = "content heuristic (fewest slides)"
+            sources["deck"] = "content heuristic (most text)"
             rationale.append("multiple unnamed pptx: fewest slides used as template")
 
     if template is not None and deck is not None and template["path"] == deck["path"]:
         rationale.append("template and starting deck are the same file (reflow in place)")
+
+    ambiguous = bool(
+        len(pptx_infos) >= 2
+        and all(source.startswith("content heuristic") for source in sources.values())
+    )
+    if ambiguous:
+        rationale.append("role decision is ambiguous: two pptx candidates and only content "
+                         "heuristics separated them; verify input_summary.json")
     return {
         "template": template["path"] if template else None,
         "deck": deck["path"] if deck else None,
         "rationale": rationale,
+        "decision_source": sources,
+        "ambiguous": ambiguous,
         "inventory": pptx_infos,
     }
 
@@ -233,7 +335,7 @@ def discover_files(flat: dict, case_path: str, roots: list, log) -> dict:
         seen.add(path)
         ext = os.path.splitext(path)[1].lower()
         item = {"path": path, "name": os.path.basename(path), "origin": origin,
-                "bytes": C.file_size(path)}
+                "bytes": C.file_size(path), "sha256": C.sha256_file(path)}
         if ext in SLIDE_EXT:
             found["pptx"].append(item)
         elif ext == ".pdf":
@@ -246,9 +348,6 @@ def discover_files(flat: dict, case_path: str, roots: list, log) -> dict:
             found["docx"].append(item)
         else:
             found["other"].append(item)
-
-    for value in collect_strings(flat.get("__all__", flat)):
-        pass
 
     refs = []
     for dotted, value in flat.items():
@@ -871,23 +970,57 @@ def render_figure_from_page(pdf_path: str, page_no: int, caption: str,
 # --------------------------------------------------------------------------- #
 
 
+SCHEMA_GROUP_KEYS = ("required", "properties", "fields", "output_fields", "items",
+                     "contract", "schema", "deliverables")
+CONTRACT_NAME_KEYS = ("name", "field", "key", "id")
+
+
+def _collect_contract_fields(raw, out: dict, depth: int = 0) -> dict:
+    """Flatten any contract shape (object / array / nested schema) to field names."""
+    if depth > 5:
+        return out
+    if isinstance(raw, str):
+        name = raw.strip()
+        if 0 < len(name) < 80 and not name.endswith((".", "\u3002", ":", "\uff1a")):
+            out.setdefault(name, None)
+        return out
+    if isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict) and any(isinstance(item.get(key), str)
+                                              for key in CONTRACT_NAME_KEYS):
+                name = next(item[key] for key in CONTRACT_NAME_KEYS
+                            if isinstance(item.get(key), str))
+                out.setdefault(name, item.get("description") or item.get("type"))
+            else:
+                _collect_contract_fields(item, out, depth + 1)
+        return out
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            key = str(key)
+            if key in SCHEMA_GROUP_KEYS and isinstance(value, (dict, list)):
+                _collect_contract_fields(value, out, depth + 1)
+            elif isinstance(value, dict):
+                # nested group: keep its own name and descend for leaf fields
+                out.setdefault(key, out.get(key))
+                _collect_contract_fields(value, out, depth + 1)
+            elif isinstance(value, list):
+                out.setdefault(key, out.get(key))
+                _collect_contract_fields(value, out, depth + 1)
+            else:
+                out[key] = value if isinstance(value, str) else out.get(key)
+    return out
+
+
 def find_contract(case: dict, flat: dict) -> dict:
-    for key in ("output_contract", "outputContract", "contract", "output_fields", "deliverables"):
+    for key in ("output_contract", "outputContract", "contract", "output_fields",
+                "deliverables", "outputs"):
         if isinstance(case, dict) and key in case:
             value = case[key]
-            if isinstance(value, dict):
-                return {"fields": value, "raw": value, "source": key}
-            if isinstance(value, list):
-                fields = {}
-                for item in value:
-                    if isinstance(item, str):
-                        fields[item] = None
-                    elif isinstance(item, dict):
-                        name = item.get("name") or item.get("field") or item.get("key")
-                        if name:
-                            fields[str(name)] = item.get("description") or item.get("type")
-                return {"fields": fields, "raw": value, "source": key}
-    return {"fields": {}, "raw": None, "source": None}
+            if isinstance(value, (dict, list, str)):
+                fields = _collect_contract_fields(value, {})
+                return {"fields": fields, "raw": value, "source": key,
+                        "shape": type(value).__name__}
+    return {"fields": {}, "raw": None, "source": None, "shape": None}
 
 
 def find_brief(case: dict, flat: dict) -> dict:
@@ -945,12 +1078,26 @@ def build_bundle(case_path: str, work: str) -> dict:
     found = discover_files(flat, case_path, roots, log)
     pptx_infos = [classify_pptx(item["path"]) for item in found["pptx"]]
     for info in pptx_infos:
+        info["sha256"] = C.sha256_file(info["path"])
+        info["bytes"] = C.file_size(info["path"])
+    for info in pptx_infos:
         log.add("pptx.inspect", name=info["name"], slides=info["slides"],
                 layouts=info["layouts"], text_chars=info["text_chars"], ok=info["ok"],
                 error=info["error"])
-    roles = decide_roles(pptx_infos, flat)
+    # task.md carries role wording in the official cases; read it before deciding
+    task_md = {"path": None, "chars": 0, "sha256": None, "text": ""}
+    task_candidates = [item for item in found["text"]
+                       if item["name"].lower() in ("task.md", "task.txt")]
+    task_candidates.sort(key=lambda item: -item["bytes"])
+    if task_candidates:
+        task_md["path"] = task_candidates[0]["path"]
+        task_md["text"] = C.read_text(task_candidates[0]["path"])
+        task_md["chars"] = len(task_md["text"])
+        task_md["sha256"] = task_candidates[0]["sha256"]
+    roles = decide_roles(pptx_infos, flat, roots=roots, task_text=task_md["text"])
     log.add("roles", template=roles.get("template"), deck=roles.get("deck"),
-            rationale=roles["rationale"])
+            rationale=roles["rationale"], decision_source=roles.get("decision_source"),
+            ambiguous=roles.get("ambiguous"))
 
     # ---- paper: prefer pdf, then docx/tex/md/txt by size
     paper_path = None
@@ -1002,8 +1149,10 @@ def build_bundle(case_path: str, work: str) -> dict:
         "output_names": names,
         "mode": mode,
         "roles": roles,
+        "task_md": {key: value for key, value in task_md.items() if key != "text"},
         "found": {k: [{"path": i["path"], "name": i["name"], "origin": i["origin"],
-                       "bytes": i["bytes"]} for i in v] for k, v in found.items()},
+                       "bytes": i["bytes"], "sha256": i.get("sha256")} for i in v]
+                  for k, v in found.items()},
         "paper": paper,
         "figure_assets": assets,
         "generated_at": C.now_iso(),
