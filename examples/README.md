@@ -1,25 +1,26 @@
-# Examples
+# Examples — synthetic fixtures only
 
-A synthetic case that exercises the whole pipeline, plus a trimmed copy of the
-output it produced. **Everything here is an example, not an official test case**
-and not a benchmark result.
-
-## Files
+Everything under `examples/` is a **synthetic fixture** for testing and
+documentation. It is **not** an official case, not a submitted answer, and the
+skill never reads it when an active case exists (`/input/case.json` is the only
+content source). No real paper is bundled here and no binary artefacts are
+committed.
 
 | file | what it is |
 |-|-|
-| `example-case/paper.md` | synthetic research note (invented numbers, labelled as such) |
+| `example-case/paper.md` | invented research note (invented numbers, labelled as synthetic) |
 | `example-case/case.json` | the case file the skill reads: paper, brief, output contract |
 | `example-case/plan.example.json` | a hand-authored 7-page plan showing the plan schema |
-| `example-output/result.example.json` | the `result.json` this case produced, paths scrubbed to `<run>` |
+| `example-output/result.example.json` | `result.json` produced by this case, paths scrubbed to `<run>` |
 | `example-output/evidence_map.example.json` | first two pages of the page→source map |
 | `example-output/render_report.example.json` | first two pages of the export check |
+| `example-output/contract_report.example.json` | every contract field, its mapping, and the unmapped list |
 | `example-output/deviations.example.md` | the per-page deviation table |
 
 ## Reproduce
 
 ```bash
-python scripts/run_case.py \
+python3 scripts/run_case.py \
   --case examples/example-case/case.json \
   --work /tmp/example/work --out /tmp/example/out \
   --plan examples/example-case/plan.example.json
@@ -36,8 +37,8 @@ quality.fit.pages_missing_notes: 0
 quality.rendering.text_recall_min: ~0.95
 ```
 
-Without a template in the case, the run generates a 16:9 master/layout template
-and records it under `result.uncertainty`; that is why
+The example run has no template, so the engine generates a 16:9 master/layout
+template and records that fallback in `result.uncertainty`; that is why
 `deck.template_source` is `generated` in the example output.
 
 ## What the example does not include
@@ -49,7 +50,8 @@ submission format is text-only. Running the command above recreates all of them.
 
 ```bash
 # a starting deck plus a target template: content is kept, layout is rebuilt
-python scripts/run_case.py --case /input/case.json --work /app/work --out /app/output
+python3 /skills/weekly-skill/scripts/run_case.py \
+  --case /input/case.json --work /app/work --out /app/output
 cat /app/output/comparison.md        # self-measured before/after table
 ```
 
