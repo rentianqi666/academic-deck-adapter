@@ -19,7 +19,8 @@ import common as C
 
 CANONICAL = ("schema", "case_id", "status", "summary", "deck", "quality", "evidence",
              "contract", "contract_echo", "artifacts", "uncertainty", "limitations",
-             "changes", "generated_at", "run_id")
+             "changes", "generated_at", "run_id", "contract_report_path",
+             "input_manifest", "plan_provenance", "run_context", "next_action")
 
 CONTRACT_HINTS = (
     ("deck_path", ("deck_path", "pptx", "slide_path", "presentation_path", "file")),
@@ -45,6 +46,111 @@ def _artifact(out_dir: str, name: str, description: str = "") -> dict:
     if row["exists"] and os.path.getsize(path) < 8 * 1024 * 1024:
         row["sha256"] = C.sha256_file(path)
     return row
+
+
+def build_input_manifest(bundle: dict) -> dict:
+    """Every input file this run resolved, with its role, size and hash."""
+    roles = bundle.get("roles") or {}
+    paper = bundle.get("paper") or {}
+    template_path = (bundle.get("template_info") or {}).get("path")
+    role_by_path = {}
+    if template_path:
+        role_by_path[os.path.abspath(template_path)] = "template"
+    if roles.get("deck"):
+        role_by_path[os.path.abspath(roles["deck"])] = "starting_deck"
+    if paper.get("path"):
+        role_by_path[os.path.abspath(paper["path"])] = "paper"
+    rows, seen = [], set()
+    for kind, items in (bundle.get("found") or {}).items():
+        for item in items or []:
+            path = os.path.abspath(item.get("path") or "")
+            if not path or path in seen:
+                continue
+            seen.add(path)
+            exists = os.path.isfile(path)
+            rows.append({
+                "path": path,
+                "name": item.get("name"),
+                "role": role_by_path.get(path, "figure" if kind == "image" else "unclassified"),
+                "kind": kind,
+                "origin": item.get("origin"),
+                "bytes": item.get("bytes", C.file_size(path) if exists else 0),
+                "sha256": item.get("sha256") or (C.sha256_file(path) if exists else None),
+                "exists": exists,
+            })
+    for path, role in role_by_path.items():
+        if path in seen:
+            continue
+        rows.append({"path": path, "name": os.path.basename(path), "role": role,
+                     "kind": "ppt" if path.lower().endswith((".pptx", ".pptm")) else "document",
+                     "origin": "role decision", "bytes": C.file_size(path),
+                     "sha256": C.sha256_file(path) if os.path.isfile(path) else None,
+                     "exists": os.path.isfile(path)})
+    case_path = bundle.get("case_path") or ""
+    return {
+        "schema": "input_manifest/v1",
+        "case_path": case_path,
+        "case_sha256": C.sha256_file(case_path) if case_path and os.path.isfile(case_path) else None,
+        "mode": bundle.get("mode"),
+        "roles": {"template": roles.get("template"), "deck": roles.get("deck"),
+                  "decision_source": roles.get("decision_source"),
+                  "ambiguous": roles.get("ambiguous"),
+                  "rationale": roles.get("rationale")},
+        "task_md": bundle.get("task_md"),
+        "files": sorted(rows, key=lambda row: (row.get("role") or "", row.get("path") or "")),
+    }
+
+
+def build_contract_report(bundle: dict, payload: dict) -> tuple:
+    """Echo every declared contract field, with how it was mapped and what failed."""
+    contract = bundle.get("contract") or {}
+    fields = contract.get("fields") or {}
+    echo, mapped, unmapped = {}, [], []
+    for field in fields:
+        value, matched = map_contract_field(field, payload)
+        safe_value = C.json_safe(value)
+        echo[field] = {"value": safe_value, "mapped": bool(matched)}
+        entry = {"field": field, "value": safe_value,
+                 "declared": C.json_safe(fields.get(field)),
+                 "value_type": type(safe_value).__name__ if safe_value is not None else "null",
+                 "mapped": bool(matched)}
+        (mapped if matched else unmapped).append(entry)
+    report = {
+        "schema": "contract_report/v1",
+        "case_id": bundle.get("case_id"),
+        "source": contract.get("source"),
+        "declared_shape": contract.get("shape"),
+        "raw_contract": C.json_safe(contract.get("raw")),
+        "requested_fields": sorted(fields),
+        "mapped": mapped,
+        "unmapped": unmapped,
+        "satisfied_fields": sorted(item["field"] for item in mapped),
+        "unmapped_fields": sorted(item["field"] for item in unmapped),
+        "note": ("fields are matched by name hints; an unmapped field is still echoed "
+                 "with its key and null value, and is listed here"),
+    }
+    return report, echo
+
+
+def build_plan_provenance(bundle: dict, plan: dict) -> dict:
+    paper = bundle.get("paper") or {}
+    roles = bundle.get("roles") or {}
+
+    def _sha(path):
+        return C.sha256_file(path) if path and os.path.isfile(path) else None
+
+    return {
+        "case_id": bundle.get("case_id"),
+        "case_path": bundle.get("case_path"),
+        "case_sha256": _sha(bundle.get("case_path")),
+        "paper": {"path": paper.get("path"), "sha256": _sha(paper.get("path")),
+                  "pages": paper.get("page_count")},
+        "template": {"path": roles.get("template"), "sha256": _sha(roles.get("template"))},
+        "starting_deck": {"path": roles.get("deck"), "sha256": _sha(roles.get("deck"))},
+        "plan_generated_by": plan.get("generated_by"),
+        "plan_slides": len(plan.get("slides") or []),
+        "recorded_at": C.now_iso(),
+    }
 
 
 def build_evidence_map(plan: dict, build_audit: dict, bundle: dict) -> dict:
@@ -158,16 +264,18 @@ def render_readme(bundle: dict, plan: dict, out_names: dict) -> str:
 | `deck.pdf` | LibreOffice export used for the render checks |
 | `previews/` | PNG of every page as exported |
 | `result.json` | machine-readable result, contract fields echoed |
+| `contract_report.json` | every declared contract field, how it was mapped, what is unmapped |
 | `evidence_map.json` | page -> paper figure/table/section anchors |
 | `layout_audit.json` | which layout each page uses, what was filled, what fell back |
 | `deviations.md` | every fit/split/fallback decision, page by page |
 | `plan.json` | the page plan that produced the deck (editable) |
+| `input_summary.json` | resolved inputs, role decisions, ambiguity and hashes |
 | `manifest.json` | file sizes and sha256 for reproducibility |
 
 ## Reproduce
 
 ```bash
-python scripts/run_case.py --case /input/case.json --work /app/work --out /app/output
+python3 /skills/weekly-skill/scripts/run_case.py --case /input/case.json --work /app/work --out /app/output
 ```
 
 Rendering needs LibreOffice (`soffice`) and poppler (`pdftoppm`); without them the
@@ -233,7 +341,8 @@ def map_contract_field(field: str, payload: dict) -> tuple:
 def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
              build_report: dict | None = None, render_report: dict | None = None,
              lint_report: dict | None = None, status: str | None = None,
-             errors: list | None = None) -> dict:
+             errors: list | None = None, next_action: list | None = None,
+             run_context: dict | None = None) -> dict:
     C.ensure_dir(out_dir)
     build_report = build_report or C.read_json(os.path.join(work, "build_report.json"), {}) or {}
     render_report = render_report or C.read_json(os.path.join(work, "render_report.json"), {}) or {}
@@ -241,6 +350,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
     names = bundle.get("output_names") or {}
     deck_name = names.get("deck") or "deck.pptx"
     errors = errors or []
+    next_action = list(next_action or [])
 
     deck_src = os.path.join(work, "deck.pptx")
     deck_dst = os.path.join(out_dir, deck_name)
@@ -396,10 +506,30 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
               or (lint_report.get("errors") or [])
               or summary_build.get("inheritance_violations")
               or summary_build.get("splits")
-              or (stats_lint.get("completeness") or {}).get("dropped")):
+              or summary_build.get("truncations")
+              or (stats_lint.get("completeness") or {}).get("dropped")
+              or (bundle.get("roles") or {}).get("ambiguous")):
             inferred_status = "partial"
         else:
             inferred_status = "ok"
+
+    if not next_action:
+        actions = []
+        if inferred_status == "failed":
+            actions.append("read /app/work/run_log.jsonl and result.json.errors for the failing stage")
+            if not (bundle.get("paper") or {}).get("pages"):
+                actions.append("check that /input/case.json provides a readable paper or starting deck")
+        else:
+            if render_report.get("status") not in ("ok", None):
+                actions.append("render check is %s; install LibreOffice/poppler or re-run "
+                               "with --no-render" % render_report.get("status"))
+            if (bundle.get("roles") or {}).get("ambiguous"):
+                actions.append("verify the template/deck role decision in input_summary.json")
+            if lint_report.get("errors"):
+                actions.append("resolve the plan gate errors in lint_report.json")
+            if (stats_lint.get("completeness") or {}).get("dropped"):
+                actions.append("review dropped migrated content in evidence_map.json")
+        next_action = actions
 
     summary = "%s deck: %s pages, %s layouts, evidence anchors %s, render %s" % (
         (bundle.get("mode") or "build"),
@@ -407,6 +537,9 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
         len(set(deck_info.get("layout_per_page") or [])),
         (evidence_map.get("counts") or {}).get("anchors"),
         render_report.get("status"))
+
+    input_manifest = build_input_manifest(bundle)
+    plan_provenance = build_plan_provenance(bundle, plan)
 
     payload = {
         "deck_path": deck_info.get("path"),
@@ -428,13 +561,16 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
         "notes_path": None,
         "fonts": {"requested": render_report.get("requested_typefaces") or [],
                   "embedded": checks.get("fonts_embedded") or []},
+        "input_manifest": input_manifest,
+        "plan_provenance": plan_provenance,
+        "run_context": run_context or bundle.get("run_context") or {},
+        "next_action": next_action,
     }
+    contract_report, contract_echo = build_contract_report(bundle, payload)
+    C.write_json(os.path.join(out_dir, "contract_report.json"), contract_report)
     contract_fields = (bundle.get("contract") or {}).get("fields") or {}
-    contract_echo, satisfied, missing = {}, [], []
-    for field in contract_fields:
-        value, mapped = map_contract_field(field, payload)
-        contract_echo[field] = {"value": C.json_safe(value), "mapped": mapped}
-        (satisfied if mapped else missing).append(field)
+    satisfied = contract_report["satisfied_fields"]
+    missing = contract_report["unmapped_fields"]
 
     result = {
         "schema": "academic-deck-adapter/result/v1",
@@ -451,12 +587,21 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
             "requested_fields": sorted(contract_fields),
             "satisfied_fields": sorted(satisfied),
             "unmapped_fields": sorted(missing),
+            "raw_present": (bundle.get("contract") or {}).get("raw") is not None,
+            "report_path": os.path.join(out_dir, "contract_report.json"),
         },
         "contract_echo": contract_echo,
+        "contract_report_path": os.path.join(out_dir, "contract_report.json"),
+        "input_manifest": input_manifest,
+        "plan_provenance": plan_provenance,
+        "run_context": payload["run_context"],
+        "next_action": next_action,
         "artifacts": [
             _artifact(out_dir, deck_name, "editable presentation"),
             _artifact(out_dir, "deck.pdf", "LibreOffice export used for the render checks"),
             _artifact(out_dir, "evidence_map.json", "page-level evidence mapping"),
+            _artifact(out_dir, "contract_report.json",
+                      "contract field mapping and unmapped report"),
             _artifact(out_dir, "layout_audit.json", "layout inheritance audit"),
             _artifact(out_dir, "deviations.md", "per-page deviations and decisions"),
             _artifact(out_dir, "comparison.md",
@@ -464,6 +609,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
             _artifact(out_dir, "plan.json", "page plan used to build the deck"),
             _artifact(out_dir, "lint_report.json", "plan gate report"),
             _artifact(out_dir, "render_report.json", "render verification report"),
+            _artifact(out_dir, "input_summary.json", "resolved inputs and role decisions"),
         ],
         "uncertainty": uncertainty,
         "limitations": [
@@ -492,16 +638,20 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
     C.write_json(os.path.join(out_dir, "input_summary.json"), {
         "case_id": bundle.get("case_id"),
         "mode": bundle.get("mode"),
+        "case_path": bundle.get("case_path"),
         "case_keys": (bundle.get("case_keys") or [])[:80],
         "brief": bundle.get("brief"),
         "contract": bundle.get("contract"),
         "output_names": bundle.get("output_names"),
+        "task_md": bundle.get("task_md"),
         "paper": {k: (bundle.get("paper") or {}).get(k)
                   for k in ("name", "kind", "page_count", "lang", "chars")},
         "figures": ((bundle.get("paper") or {}).get("figures") or [])[:10],
-        "roles": {k: (bundle.get("roles") or {}).get(k) for k in ("template", "deck", "rationale")},
+        "roles": {k: (bundle.get("roles") or {}).get(k)
+                  for k in ("template", "deck", "rationale", "decision_source", "ambiguous")},
         "source_deck_diagnostics": ((bundle.get("source_deck") or {}).get("diagnostics")),
         "figure_assets": len(bundle.get("figure_assets") or []),
+        "run_context": run_context or bundle.get("run_context") or {},
     })
     manifest = {"files": []}
     for dirpath, _dirnames, filenames in os.walk(out_dir):
