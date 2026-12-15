@@ -22,8 +22,19 @@ When only one pptx exists:
 * otherwise → used as a **template**, the deck is built from the paper
   (`build` mode).
 
-With two pptx files the naming hints win; without hints, the pptx with fewer
-content slides becomes the template (`migrate` mode).
+With two pptx files the role is decided in this priority order:
+
+1. an explicit case field (`template*` / `*deck*`, `starting_deck`, …);
+2. a `task.md` mention on a line that names `template` / `模板` or
+   `deck` / `starting` / `旧稿`;
+3. filename hints;
+4. content heuristics (fewest content slides = template, most text = deck).
+
+The decision source for each role is written to
+`input_summary.json.roles.decision_source` and `input_manifest.roles`. When two
+pptx candidates exist and only content heuristics separated them, the run records
+`ambiguous: true` and `result.json` becomes `partial` with a `next_action` — it
+does not pretend the guess was certain.
 
 Everything discovered is written to `input_summary.json`, including
 `case_keys` (which keys the case actually had) and the rationale for the role
@@ -115,8 +126,16 @@ Canonical block (always present):
                 "completeness","coverage"}
  },
  "evidence": {"map_path", "...counts"},
- "contract": {"source","requested_fields","satisfied_fields","unmapped_fields"},
+ "contract": {"source","requested_fields","satisfied_fields","unmapped_fields",
+              "raw_present","report_path"},
  "contract_echo": {"<field>": {"value": …, "mapped": true|false}},
+ "contract_report_path": "…/contract_report.json",
+ "input_manifest": {"schema","case_path","case_sha256","mode","roles","task_md","files"},
+ "plan_provenance": {"case_id","case_sha256","paper","template","starting_deck",
+                     "plan_generated_by","plan_slides","recorded_at"},
+ "run_context": {"entry_script","cwd","python","python_executable","platform",
+                 "dependencies","missing_required","tools","started_at"},
+ "next_action": ["…"],
  "artifacts": [{"name","path","exists","bytes","sha256","description"}],
  "uncertainty": ["…"],
  "limitations": ["…"],
@@ -133,6 +152,28 @@ Every key declared by the case under `output_contract` appears three times:
 2. inside `contract_echo` with `mapped` and the value actually used;
 3. inside `contract.satisfied_fields` / `contract.unmapped_fields`.
 
+The full mapping is also written to `contract_report.json`: the raw contract as
+received, every requested field, its value, its type, its mapped flag and the
+source field description. Nested contracts (object / array / `required` /
+`properties`) are flattened to field names; a field the mapper cannot recognise
+is kept in `result.json` as a key with `null` and listed under `unmapped`, never
+silently dropped. `satisfied_fields` only contains fields that were actually
+mapped.
+
+## 4.1 Honest status and next_action
+
+* `ok` — a deck was produced, the render check is `ok`, the plan gate raised no
+  errors, and there is no split/truncation/content loss/ambiguous role.
+* `partial` — a deck exists but one of those checks degraded; `uncertainty` and
+  `next_action` explain what to fix.
+* `failed` — no deck was produced **or** the case has no readable source material
+  (no paper, no starting deck, no external plan). `next_action` lists concrete
+  steps and `errors[]` names the stage. An empty deck is never returned as a
+  success.
+
+`input_manifest.files` lists every resolved input with role, origin, size and
+SHA-256, so a reviewer can prove the output came from this case's files.
+
 Mapping is by name hints: `deck*|pptx|slide_path|file` → deck path,
 `pdf*|export*` → pdf path, `slide_count|pages|num_slides` → page count,
 `status` → status, `summary|abstract|description` → summary,
@@ -144,9 +185,14 @@ uncertainty, `figure*|chart*` → figure page count, `notes*` → notes path,
 
 ## 5. Exit behaviour
 
-`run_case.py` returns 0 when `status` is `ok` or `partial`, 1 only when no deck
-could be produced. A grader that only reads `result.json` can distinguish:
+`run_case.py` resolves its own directory (`sys.path` bootstrap), so it runs from
+any CWD. It returns 0 when `status` is `ok` or `partial`, 1 when `failed`. A
+grader that only reads `result.json` can distinguish:
 
 * `ok` — every gate passed and rendering was verified;
 * `partial` — a deck exists, but a check degraded or content was split;
-* `failed` — no deck; `errors[]` says where.
+* `failed` — no deck or no source material; `errors[]` and `next_action` say where.
+
+If the pipeline itself breaks (missing package, import error, `finalize` crash),
+a stdlib-only emergency writer still writes a valid `result.json` with
+`status: failed`, the failing stage and a `next_action`.
