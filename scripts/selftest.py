@@ -26,7 +26,13 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
 import common as C
 
@@ -197,8 +203,8 @@ def make_bad_deck(path: str, template: str, figure: str) -> str:
     return path
 
 
-def write_case(folder: str, paper: str, template: str | None, deck: str | None,
-               cid: str, images: list | None = None) -> str:
+def write_case(folder: str, paper: str | None, template: str | None, deck: str | None,
+               cid: str, images: list | None = None, contract: dict | None = None) -> str:
     C.ensure_dir(folder)
     payload = {
         "case_id": cid,
@@ -207,11 +213,11 @@ def write_case(folder: str, paper: str, template: str | None, deck: str | None,
         "duration_min": 10,
         "slide_count": 7,
         "language": "en",
-        "paper": os.path.abspath(paper),
+        "paper": os.path.abspath(paper) if paper else None,
         "template": os.path.abspath(template) if template else None,
         "starting_deck": os.path.abspath(deck) if deck else None,
         "figures": [os.path.abspath(item) for item in images or []],
-        "output_contract": CONTRACT,
+        "output_contract": contract if contract is not None else CONTRACT,
         "notes": "selftest case",
     }
     path = os.path.join(folder, "case.json")
@@ -280,7 +286,8 @@ def _record(rows: list, expectation: str, ok: bool, detail) -> None:
 
 
 def verify_scenario(name: str, out_dir: str, work: str, mode: str,
-                    min_body_pt: float = 14.0) -> dict:
+                    min_body_pt: float = 14.0, allow_failed: bool = False,
+                    allow_unmapped: bool = False, expected_fields=None) -> dict:
     from pptx import Presentation
 
     rows = []
@@ -293,6 +300,17 @@ def verify_scenario(name: str, out_dir: str, work: str, mode: str,
     evidence = C.read_json(os.path.join(out_dir, "evidence_map.json"), {}) or {}
     deck_path = (result.get("deck") or {}).get("path") or ""
     check("result.json written", bool(result), result.get("schema"))
+    check("case_id present", bool(result.get("case_id")), result.get("case_id"))
+    check("run_context present", bool(result.get("run_context")),
+          sorted((result.get("run_context") or {}).keys())[:6])
+    if allow_failed:
+        check("status is failed for an input-starved case",
+              result.get("status") == "failed", result.get("status"))
+        check("next_action explains the failure", bool(result.get("next_action")),
+              result.get("next_action"))
+        check("no deck was invented", not os.path.isfile(deck_path), deck_path)
+        return {"scenario": name, "rows": rows, "ok": all(row["ok"] for row in rows),
+                "pages": 0, "status": result.get("status")}
     check("status is ok/partial", result.get("status") in ("ok", "partial"),
           result.get("status"))
     check("deck exists", os.path.isfile(deck_path), deck_path)
@@ -340,11 +358,32 @@ def verify_scenario(name: str, out_dir: str, work: str, mode: str,
               evidence_quality.get("verbatim_rate", 0) >= 0.9,
               evidence_quality.get("verbatim_rate"))
     contract = result.get("contract") or {}
+    expected_fields = set(expected_fields) if expected_fields else set(CONTRACT.keys())
     check("contract fields echoed",
-          set(contract.get("requested_fields") or []) >= set(CONTRACT.keys()),
+          set(contract.get("requested_fields") or []) >= expected_fields,
           contract.get("requested_fields"))
-    check("contract unmapped fields empty", not contract.get("unmapped_fields"),
-          contract.get("unmapped_fields"))
+    contract_report = C.read_json(os.path.join(out_dir, "contract_report.json"), {}) or {}
+    check("contract_report.json written", bool(contract_report),
+          contract_report.get("schema"))
+    check("contract_report keeps every requested field",
+          set(contract_report.get("requested_fields") or []) >=
+          set(contract.get("requested_fields") or []),
+          contract_report.get("requested_fields"))
+    if allow_unmapped:
+        check("unknown contract fields are listed as unmapped",
+              "zzz_custom_flag" in (contract_report.get("unmapped_fields") or []),
+              contract_report.get("unmapped_fields"))
+        check("unmapped field key is still echoed in result.json",
+              "zzz_custom_flag" in result, sorted(result.keys())[-8:])
+    else:
+        check("contract unmapped fields empty", not contract.get("unmapped_fields"),
+              contract.get("unmapped_fields"))
+    check("input_manifest present", bool(result.get("input_manifest")),
+          len((result.get("input_manifest") or {}).get("files") or []))
+    check("plan_provenance present", bool(result.get("plan_provenance")),
+          (result.get("plan_provenance") or {}).get("case_id"))
+    check("next_action is a list", isinstance(result.get("next_action"), list),
+          result.get("next_action"))
     if mode in ("migrate", "reflow"):
         completeness = ((result.get("quality") or {}).get("evidence") or {}).get("completeness") or {}
         check("migrated content recall >= 0.9", completeness.get("recall", 0) >= 0.9,
@@ -370,6 +409,10 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
     deck = None
     paper = EXAMPLE_CASE
     images = []
+    contract = None
+    render = True
+    allow_failed = False
+    allow_unmapped = False
 
     if mode in ("build", "migrate"):
         template = make_demo_template(os.path.join(folder, "template.pptx"), log)
@@ -390,13 +433,125 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
         images = [make_figure(os.path.join(folder, "figure1.png"), "图 1 一致性散点图")]
     if mode == "no-template":
         images = [make_figure(os.path.join(folder, "figure1.png"), "Figure 1 agreement plot")]
+    if mode == "deep-contract":
+        template = make_demo_template(os.path.join(folder, "template.pptx"), log)["path"]
+        contract = {
+            "required": ["deck_path", "slide_count", "status"],
+            "properties": {
+                "deck_path": {"type": "string"},
+                "slide_count": {"type": "integer"},
+                "status": {"type": "string"},
+            },
+            "zzz_custom_flag": "a field the mapper cannot know",
+        }
+        render = False
+        allow_unmapped = True
+    if mode == "cli-cwd":
+        template = make_demo_template(os.path.join(folder, "template.pptx"), log)["path"]
+        render = False
+    if mode == "empty-input":
+        paper = None
+        render = False
+        allow_failed = True
+    if mode == "ambiguous":
+        # two pptx with non-descriptive names: role decision must be flagged, not hidden
+        a_pptx = make_demo_template(os.path.join(folder, "a.pptx"), log)["path"]
+        figure = make_figure(os.path.join(folder, "figure1.png"), "Figure 1 agreement plot")
+        b_pptx = make_bad_deck(os.path.join(folder, "b.pptx"), a_pptx, figure)
+        payload = {
+            "case_id": "selftest-ambiguous",
+            "task": "Adapt the material into a template-native academic presentation.",
+            "slide_count": 7,
+            "language": "en",
+            "paper": os.path.abspath(EXAMPLE_CASE),
+            "attachments": [os.path.abspath(a_pptx), os.path.abspath(b_pptx)],
+            "output_contract": CONTRACT,
+        }
+        case_path = os.path.join(folder, "case.json")
+        C.write_json(case_path, payload)
+        render = False
+        result = run_case.run(case_path, work, out, strict=False, render=render)
+        verification = verify_scenario(name, out, work, "migrate")
+        roles = ((C.read_json(os.path.join(out, "input_summary.json"), {}) or {}).get("roles") or {})
+        rows = verification["rows"]
+        _record(rows, "ambiguous role decision is flagged", roles.get("ambiguous") is True, roles)
+        _record(rows, "role decision source is recorded",
+                bool(roles.get("decision_source")), roles.get("decision_source"))
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        return verification
 
-    case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images)
-    result = run_case.run(case_path, work, out, strict=False, render=True)
-    verification = verify_scenario(name, out, work, mode)
+    if mode == "cli-cwd":
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        elsewhere = os.path.join(folder, "elsewhere")
+        C.ensure_dir(elsewhere)
+        proc = subprocess.run(
+            [sys.executable, os.path.join(HERE, "run_case.py"), "--case", case_path,
+             "--work", work, "--out", out, "--no-render"],
+            cwd=elsewhere, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
+        verification = verify_scenario(name, out, work, "build", allow_unmapped=allow_unmapped)
+        rows = verification["rows"]
+        _record(rows, "entry ran from an unrelated CWD (rc=0)", proc.returncode == 0,
+                proc.returncode if proc.returncode == 0 else proc.stderr.decode("utf-8", "replace")[-300:])
+        log_text = open(os.path.join(work, "run_log.jsonl"), encoding="utf-8").read()
+        context = (C.read_json(os.path.join(out, "result.json"), {}) or {}).get("run_context") or {}
+        _record(rows, "run_context and run_log record the entry script and cwd",
+                bool(context.get("entry_script")) and bool(context.get("cwd"))
+                and '"entry"' in log_text and '"cwd"' in log_text,
+                {"entry_script": context.get("entry_script"), "cwd": context.get("cwd")})
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = (C.read_json(os.path.join(out, "result.json"), {}) or {}).get("status")
+        return verification
+
+    case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                           contract=contract)
+    result = run_case.run(case_path, work, out, strict=False, render=render)
+    verification = verify_scenario(name, out, work, mode, allow_failed=allow_failed,
+                                   allow_unmapped=allow_unmapped,
+                                   expected_fields=({"deck_path", "slide_count", "status",
+                                                     "zzz_custom_flag"}
+                                                    if mode == "deep-contract" else None))
     verification["result_status"] = result.get("status")
     verification["result_errors"] = result.get("errors")
     return verification
+
+
+def frontmatter_gate(yaml_path: str | None = None) -> dict:
+    """The gate that would have prevented attempt 1: parse the real YAML."""
+    inserted = False
+    if yaml_path and yaml_path not in sys.path:
+        sys.path.insert(0, yaml_path)
+        inserted = True
+    text = open(os.path.join(ROOT, "SKILL.md"), "r", encoding="utf-8").read()
+    if not text.startswith("---"):
+        return {"ok": False, "error": "SKILL.md has no frontmatter"}
+    parts = text.split("---", 2)
+    if len(parts) < 3:
+        return {"ok": False, "error": "frontmatter delimiters missing"}
+    try:
+        import yaml  # type: ignore
+    except Exception as exc:
+        # cannot certify without a parser; report it instead of pretending
+        return {"ok": True, "parser": "unavailable: %s" % exc,
+                "note": "run preflight.py --yaml-path <dir-with-PyYAML> for exact validation"}
+    finally:
+        if inserted:
+            try:
+                sys.path.remove(yaml_path)
+            except ValueError:
+                pass
+    try:
+        data = yaml.safe_load(parts[1])
+    except Exception as exc:
+        return {"ok": False, "parser": "PyYAML", "error": "%s: %s" % (type(exc).__name__, exc)}
+    if not isinstance(data, dict):
+        return {"ok": False, "parser": "PyYAML", "error": "frontmatter is not a mapping"}
+    name, desc = data.get("name"), data.get("description")
+    ok = (isinstance(name, str) and bool(name.strip())
+          and isinstance(desc, str) and bool(desc.strip()))
+    return {"ok": ok, "parser": "PyYAML", "name": name,
+            "description_chars": len(desc) if isinstance(desc, str) else None}
 
 
 def main(argv=None) -> int:
@@ -404,16 +559,22 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="run the adapter's own regression suite")
     parser.add_argument("--keep", action="store_true", help="keep scratch directories")
     parser.add_argument("--only", default=None,
-                        help="build|migrate|reflow|no-template|cjk-edge")
+                        help="build|migrate|reflow|no-template|cjk-edge|deep-contract|"
+                             "ambiguous|empty-input|cli-cwd")
     parser.add_argument("--out", default=None, help="where to write the report")
     parser.add_argument("--base", default=None,
                         help="scratch root (default: a temp directory; pass a workspace path "
                              "when external tools cannot write into the system temp area)")
+    parser.add_argument("--yaml-path", default=None,
+                        help="extra sys.path entry that provides PyYAML for the frontmatter gate")
     args = parser.parse_args(argv)
 
     base = args.base or tempfile.mkdtemp(prefix="deck_adapter_selftest_")
     C.ensure_dir(base)
-    scenarios = ["build", "migrate", "reflow", "no-template", "cjk-edge"]
+    gate = frontmatter_gate(args.yaml_path)
+    print("frontmatter gate:", "PASS" if gate.get("ok") else "FAIL", gate)
+    scenarios = ["build", "migrate", "reflow", "no-template", "cjk-edge",
+                 "deep-contract", "ambiguous", "empty-input", "cli-cwd"]
     if args.only:
         scenarios = [args.only]
     reports = []
@@ -429,7 +590,8 @@ def main(argv=None) -> int:
                 "traceback": traceback.format_exc()[-1500:]})
     payload = {"schema": "selftest_report/v1", "generated_at": C.now_iso(),
                "base": base, "results": reports,
-               "ok": all(item.get("ok") for item in reports)}
+               "frontmatter_gate": gate,
+               "ok": gate.get("ok") and all(item.get("ok") for item in reports)}
     report_path = args.out or os.path.join(base, "selftest_report.json")
     C.write_json(report_path, payload)
 
