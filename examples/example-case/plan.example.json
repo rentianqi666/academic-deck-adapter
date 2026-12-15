@@ -1,4 +1,5 @@
 {
+ "_note": "SYNTHETIC FIXTURE - example plan for the invented demo case; not an official answer.",
  "schema": "deck_plan/v1",
  "case_id": "example-case-soil-moisture",
  "meta": {
@@ -95,12 +96,37 @@
     }
    ],
    "table": {
-    "header": ["plot", "readings", "RMSE", "bias"],
+    "header": [
+     "plot",
+     "readings",
+     "RMSE",
+     "bias"
+    ],
     "rows": [
-     ["A", "60", "0.027", "0.002"],
-     ["B", "60", "0.030", "-0.003"],
-     ["C", "60", "0.031", "0.004"],
-     ["D", "60", "0.028", "0.001"]
+     [
+      "A",
+      "60",
+      "0.027",
+      "0.002"
+     ],
+     [
+      "B",
+      "60",
+      "0.030",
+      "-0.003"
+     ],
+     [
+      "C",
+      "60",
+      "0.031",
+      "0.004"
+     ],
+     [
+      "D",
+      "60",
+      "0.028",
+      "0.001"
+     ]
     ],
     "note": "verbatim from Table 1"
    },
