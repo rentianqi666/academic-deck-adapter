@@ -2,7 +2,7 @@
  "schema": "render_report/v1",
  "pptx": "<run>/work/deck.pptx",
  "pptx_bytes": 47315,
- "pptx_sha256": "60909539e6dc98dbcea0ac0f9f5888fe8076da5138a724bea8c3b8bfc9e5186a",
+ "pptx_sha256": "6f619b0de7fef64a75e38e68fff6ee0681e40b365120ad6662db13ef1d7d0559",
  "slides": 7,
  "requested_typefaces": [
   "Arial",
@@ -113,9 +113,9 @@
   }
  ],
  "status": "ok",
- "generated_at": "2026-12-14T16:55:21+0800",
+ "generated_at": "2026-12-15T17:20:46+0800",
  "pdf_bytes": 135604,
- "pdf_sha256": "71c33c691b84b962ffc77e5ea9e9af40a8923ef9c4c4bde27870726ef4388a14",
+ "pdf_sha256": "3db17a077c0999c09a2a557146f38a7424e7ba3faba245853c831a66ce97e25e",
  "_example": {
   "note": "First two pages only."
  }
