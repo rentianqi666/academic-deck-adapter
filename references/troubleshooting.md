@@ -3,6 +3,48 @@
 Every entry below corresponds to a real failure mode the engine handles; the log
 name in parentheses is where the evidence lives.
 
+## The harness ignores the skill (loader logs `invalid YAML frontmatter`)
+
+**Cause** `SKILL.md` frontmatter is not valid YAML — most often an unquoted
+`description` containing `: ` (a colon followed by a space). The DeepSeek
+Harness skill loader catches the parse error, logs
+`skill file ... ignored: invalid YAML frontmatter` and returns, so the skill never
+registers.
+
+**Check** `python3 scripts/preflight.py --dir . --expect-skill <name>`; the
+frontmatter section must pass, with a real YAML parser.
+
+**Action** wrap the description in quotes or use a folded block scalar:
+
+```yaml
+description: >-
+  Turn a paper ... into ... an academic presentation: slides use ...
+```
+
+A plain, unquoted scalar may not contain `: `. Never leave a continuation line
+outside the block.
+
+## `status: failed` with `next_action`
+
+**Cause** the run had no readable source material (no paper, no starting deck and
+no external plan), a required package is missing (`python-pptx`, `Pillow`), or a
+critical stage failed.
+
+**Check** `result.json.errors[]`, `result.json.next_action`, and
+`/app/work/run_log.jsonl` (stage events with timing).
+
+**Action** follow `next_action`: fix `/input/case.json` paths, make the paper
+readable, or install the packages listed in `requirements.txt`. A failed result is
+honest; do not hand-edit it into `ok`.
+
+## Script not found / cannot import sibling modules
+
+**Cause** the caller assumed a working directory or passed a relative script path.
+
+**Action** use the absolute entry path (`/skills/weekly-skill/scripts/run_case.py`);
+the script inserts its own directory into `sys.path`, so sibling imports work from
+any CWD. `preflight.py` asserts this with a `--help` run from a temporary CWD.
+
 ## The deck has pages but no text
 
 **Cause** a placeholder was resized by writing a single dimension, which
