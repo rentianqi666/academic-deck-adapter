@@ -1,0 +1,7 @@
+# Python dependencies for academic-deck-adapter.
+# Required by scripts/run_case.py:
+python-pptx>=0.6.21
+Pillow>=9.0
+# Optional:
+#   pypdf >=3.0   - PDF text when poppler's pdftotext is not installed
+#   PyYAML >=6    - only scripts/preflight.py frontmatter validation
