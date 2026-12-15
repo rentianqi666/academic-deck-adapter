@@ -1,15 +1,15 @@
 {
  "schema": "academic-deck-adapter/result/v1",
  "case_id": "example-case-soil-moisture",
- "run_id": "8f6582b927dfc927",
- "generated_at": "2026-12-14T16:55:37+0800",
+ "run_id": "0587c4880a2526fc",
+ "generated_at": "2026-12-15T17:21:03+0800",
  "status": "ok",
  "summary": "build deck: 7 pages, 2 layouts, evidence anchors 11, render ok",
  "deck": {
   "path": "<run>/out/deck.pptx",
   "exists": true,
   "bytes": 47315,
-  "sha256": "60909539e6dc98dbcea0ac0f9f5888fe8076da5138a724bea8c3b8bfc9e5186a",
+  "sha256": "6f619b0de7fef64a75e38e68fff6ee0681e40b365120ad6662db13ef1d7d0559",
   "slides": 7,
   "title": "Two samples and one flight: a cheap soil-moisture survey",
   "language": "en",
@@ -127,7 +127,9 @@
    "status",
    "uncertainty"
   ],
-  "unmapped_fields": []
+  "unmapped_fields": [],
+  "raw_present": true,
+  "report_path": "<run>/out/contract_report.json"
  },
  "contract_echo": {
   "deck_path": {
@@ -173,6 +175,145 @@
    "mapped": true
   }
  },
+ "contract_report_path": "<run>/out/contract_report.json",
+ "input_manifest": {
+  "schema": "input_manifest/v1",
+  "case_path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/case.json",
+  "case_sha256": "258ccdfe24bfc73ad13361456ad65d2d4262cb7aec7cc2a1e1cdf949ee0e281c",
+  "mode": "build",
+  "roles": {
+   "template": null,
+   "deck": null,
+   "decision_source": {},
+   "ambiguous": false,
+   "rationale": [
+    "no pptx supplied; template will be generated"
+   ]
+  },
+  "task_md": {
+   "path": null,
+   "chars": 0,
+   "sha256": null
+  },
+  "files": [
+   {
+    "path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/paper.md",
+    "name": "paper.md",
+    "role": "paper",
+    "kind": "text",
+    "origin": "case:paper",
+    "bytes": 5263,
+    "sha256": "8843b647b12fbf3ed4e90e729b139d94e3ebbf3d330e6c3ea7f4749123dd79f7",
+    "exists": true
+   },
+   {
+    "path": "<run>/work/generated_template.pptx",
+    "name": "generated_template.pptx",
+    "role": "template",
+    "kind": "ppt",
+    "origin": "role decision",
+    "bytes": 27538,
+    "sha256": "818a00d410333b41b244d604f2e692ba7080d021e377a9fe7cbfc0041ef19135",
+    "exists": true
+   },
+   {
+    "path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/README.md",
+    "name": "README.md",
+    "role": "unclassified",
+    "kind": "text",
+    "origin": "scan:C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples",
+    "bytes": 2450,
+    "sha256": "1bdd68eae6ba7cb7ce2e04012444022c42fa6d4e4765defa3551b234a2d7d57c",
+    "exists": true
+   },
+   {
+    "path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/case.json",
+    "name": "case.json",
+    "role": "unclassified",
+    "kind": "text",
+    "origin": "scan:C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case",
+    "bytes": 757,
+    "sha256": "258ccdfe24bfc73ad13361456ad65d2d4262cb7aec7cc2a1e1cdf949ee0e281c",
+    "exists": true
+   },
+   {
+    "path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/plan.example.json",
+    "name": "plan.example.json",
+    "role": "unclassified",
+    "kind": "text",
+    "origin": "scan:C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case",
+    "bytes": 6379,
+    "sha256": "94e9324ad3419c537ca75e938cb012c516d285c6d64ed2a84b4dab532e0816b8",
+    "exists": true
+   }
+  ]
+ },
+ "plan_provenance": {
+  "case_id": "example-case-soil-moisture",
+  "case_path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/case.json",
+  "case_sha256": "258ccdfe24bfc73ad13361456ad65d2d4262cb7aec7cc2a1e1cdf949ee0e281c",
+  "paper": {
+   "path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/paper.md",
+   "sha256": "8843b647b12fbf3ed4e90e729b139d94e3ebbf3d330e6c3ea7f4749123dd79f7",
+   "pages": 1
+  },
+  "template": {
+   "path": null,
+   "sha256": null
+  },
+  "starting_deck": {
+   "path": null,
+   "sha256": null
+  },
+  "plan_generated_by": null,
+  "plan_slides": 7,
+  "recorded_at": "2026-12-15T17:21:03+0800"
+ },
+ "run_context": {
+  "entry_script": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/scripts/run_case.py",
+  "cwd": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/scripts",
+  "python": "3.12.14",
+  "python_executable": "C:/Users/22628/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/python.exe",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "case_path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/case.json",
+  "work": "<run>/work",
+  "out": "<run>/out",
+  "dependencies": {
+   "pptx": {
+    "required": true,
+    "available": true,
+    "version": "1.0.2"
+   },
+   "PIL": {
+    "required": true,
+    "available": true,
+    "version": "12.3.0"
+   },
+   "pypdf": {
+    "required": false,
+    "available": true,
+    "version": "6.21.4"
+   },
+   "yaml": {
+    "required": false,
+    "available": false,
+    "version": null
+   },
+   "lxml": {
+    "required": false,
+    "available": true,
+    "version": "6.1.3"
+   }
+  },
+  "missing_required": [],
+  "tools": {
+   "soffice": true,
+   "pdftoppm": true,
+   "pdftotext": true
+  },
+  "started_at": "2026-12-15T17:20:45+0800"
+ },
+ "next_action": [],
  "artifacts": [
   {
    "name": "deck.pptx",
@@ -180,7 +321,7 @@
    "exists": true,
    "bytes": 47315,
    "description": "editable presentation",
-   "sha256": "60909539e6dc98dbcea0ac0f9f5888fe8076da5138a724bea8c3b8bfc9e5186a"
+   "sha256": "6f619b0de7fef64a75e38e68fff6ee0681e40b365120ad6662db13ef1d7d0559"
   },
   {
    "name": "deck.pdf",
@@ -188,7 +329,7 @@
    "exists": true,
    "bytes": 135604,
    "description": "LibreOffice export used for the render checks",
-   "sha256": "71c33c691b84b962ffc77e5ea9e9af40a8923ef9c4c4bde27870726ef4388a14"
+   "sha256": "3db17a077c0999c09a2a557146f38a7424e7ba3faba245853c831a66ce97e25e"
   },
   {
    "name": "evidence_map.json",
@@ -199,12 +340,20 @@
    "sha256": "c61c8c833969d9410dd5fceb1a4ba0d7d39d14fd12466f2588c799e28b863ac2"
   },
   {
+   "name": "contract_report.json",
+   "path": "<run>/out/contract_report.json",
+   "exists": true,
+   "bytes": 2342,
+   "description": "contract field mapping and unmapped report",
+   "sha256": "d755df41de625541882138afab8cb131ec32ffdd804eafe4bf1508718aecdb84"
+  },
+  {
    "name": "layout_audit.json",
    "path": "<run>/out/layout_audit.json",
    "exists": true,
-   "bytes": 7564,
+   "bytes": 7566,
    "description": "layout inheritance audit",
-   "sha256": "07bf693a1f064b92dd383528fc3d393ae4cae07b2438c1f7658940c76a5d0dbf"
+   "sha256": "6274e042e09192f54068d87c1cb59f583692891034695d2e2bb1ee2fb69e89a7"
   },
   {
    "name": "deviations.md",
@@ -225,9 +374,9 @@
    "name": "plan.json",
    "path": "<run>/out/plan.json",
    "exists": true,
-   "bytes": 8888,
+   "bytes": 8986,
    "description": "page plan used to build the deck",
-   "sha256": "d9978d0f26d8e5b52a78c270b920ca876dbd9eaa3bdc64992cff7809149d9c37"
+   "sha256": "c635488f80f2554cc6750fdeec50d65284c61fb881bc3db5b53ebba010cf0342"
   },
   {
    "name": "lint_report.json",
@@ -235,15 +384,22 @@
    "exists": true,
    "bytes": 980,
    "description": "plan gate report",
-   "sha256": "2da1d065354ae85b5a677142ee688506bfa12a0614ad660cf76e4ecac00b324e"
+   "sha256": "a07427fb22a189f057d1e3c5f6f26b4494b09c0c0dcdad8f170a862d843a08a9"
   },
   {
    "name": "render_report.json",
    "path": "<run>/out/render_report.json",
    "exists": true,
-   "bytes": 5465,
+   "bytes": 5469,
    "description": "render verification report",
-   "sha256": "36e7f2d22e1b4ccb64fdd2b90f13a195d4690aa44635c2c3fe50dd0f4174ffe1"
+   "sha256": "6e88aaacf1bd83128ada676584767cce02b2c67e660f2b9c2a162851a6f9cc80"
+  },
+  {
+   "name": "input_summary.json",
+   "path": "<run>/out/input_summary.json",
+   "exists": false,
+   "bytes": 0,
+   "description": "resolved inputs and role decisions"
   }
  ],
  "uncertainty": [
@@ -282,7 +438,7 @@
   "preview_pages": 7
  },
  "_example": {
-  "note": "Trimmed example output of the bundled synthetic case (examples/example-case). Binary artefacts (deck.pptx, deck.pdf, previews/) are omitted from the repository because the submission must stay text-only; every number below was produced by the scripts.",
-  "command": "python scripts/run_case.py --case examples/example-case/case.json --work <run>/work --out <run>/out --plan examples/example-case/plan.example.json"
+  "note": "Trimmed example output of the bundled SYNTHETIC case (examples/example-case). Binary artefacts (deck.pptx, deck.pdf, previews/) are omitted because the submission must stay text-only; every number below was produced by the scripts.",
+  "command": "python3 scripts/run_case.py --case examples/example-case/case.json --work <run>/work --out <run>/out --plan examples/example-case/plan.example.json"
  }
 }
