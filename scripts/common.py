@@ -271,13 +271,14 @@ def run(cmd, timeout=600, env=None, cwd=None, max_out=8000):
 class RunLog:
     """Append-only JSONL log; the file itself is the audit trail."""
 
-    def __init__(self, path: str | None = None):
+    def __init__(self, path: str | None = None, reset: bool = False):
         self.path = path
         self.rows = []
         if path:
             ensure_dir(os.path.dirname(os.path.abspath(path)))
             try:
-                open(path, "w", encoding="utf-8").close()
+                if reset or not os.path.exists(path):
+                    open(path, "w", encoding="utf-8").close()
             except OSError:
                 self.path = None
 
