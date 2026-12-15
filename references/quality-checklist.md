@@ -25,11 +25,13 @@ self-test asserts mechanically.
 | 16 | every deviation is listed page by page | `deviations.md` |
 | 17 | the result echoes the case's own contract | `result.contract`, `result.contract_echo` |
 | 18 | the whole thing can be re-run | `manifest.json` + `README.md` commands |
+| 19 | the SKILL.md frontmatter is valid YAML | `scripts/preflight.py` frontmatter section |
+| 20 | the run proves which input files it used | `result.input_manifest` (roles + sha256) |
 
 ## 2. Self-test expectations (`scripts/selftest.py`)
 
-Five scenarios, each in a temporary directory, each with the same assertions plus
-scenario-specific ones.
+The frontmatter YAML gate runs first. Nine scenarios, each in a temporary
+directory, each with the same assertions plus scenario-specific ones.
 
 | scenario | what it proves | extra assertion |
 |-|-|-|
@@ -38,6 +40,10 @@ scenario-specific ones.
 | `reflow` | one pptx used as both template and deck | same as migrate |
 | `no-template` | no pptx at all | a template is generated and recorded |
 | `cjk-edge` | Chinese paper, 150-character title, long bullets | page count ≥ 4, no crash, notes present |
+| `deep-contract` | nested `required`/`properties` contract | unmapped fields listed, keys kept |
+| `ambiguous` | two pptx without role names | role decision flagged `ambiguous` |
+| `empty-input` | no paper, no deck | `status: failed`, `next_action`, no deck invented |
+| `cli-cwd` | entry run as a subprocess from an unrelated CWD | rc=0, `run_context` records entry and cwd |
 
 Common assertions on every scenario:
 
@@ -52,10 +58,24 @@ Common assertions on every scenario:
 * `summary.pages_missing_notes == 0`;
 * `evidence_map.counts.anchors ≥ pages`;
 * every declared contract field is echoed and no field is unmapped.
+* `contract_report.json` exists and lists every requested field;
+* `input_manifest`, `plan_provenance`, `run_context` are present and `next_action` is a list.
 
-Expected full run on a laptop without LibreOffice: all five scenarios PASS, with
+Expected full run on a laptop without LibreOffice: all nine scenarios PASS, with
 `render.status: degraded` (the reason is recorded, not hidden). On an image with
 LibreOffice and poppler, `render.status` becomes `ok` and `previews/` is populated.
+
+## 2.1 Pre-submission gate (`scripts/preflight.py`)
+
+```bash
+python3 scripts/preflight.py --dir . --expect-skill academic-deck-adapter
+```
+
+Fails when: the frontmatter is not valid YAML or `name`/`description` is missing;
+the package exceeds 50 text files / 500 KB per file / 2 MB total, contains
+binaries, symlinks or `__pycache__`, or credential-looking strings; the entry
+script does not compile, does not bootstrap `sys.path` or cannot answer `--help`
+from an unrelated CWD; `requirements.txt` is missing.
 
 ## 3. Rubric map (why each dimension is covered)
 
@@ -72,8 +92,8 @@ LibreOffice and poppler, `render.status` becomes `ok` and `previews/` is populat
 | method improvement (5) | font-metric fit ladder with a hard floor, split-before-truncate; anchor verification as a build gate |
 | innovation evidence (5) | `deviations.md` + `lint_report` show what was rejected and why, not just what was produced |
 | callability (3) | `run_case.py` one-liner, documented I/O, contract echo |
-| stability (4) | five scenarios, deterministic plan/audit, guarded imports, no network |
-| error handling (3) | missing template, corrupt file, no paper text, no LibreOffice/poppler, missing figure, CJK without fonts |
+| stability (4) | nine scenarios, deterministic plan/audit, guarded imports and finalize, stdlib emergency result, no network |
+| error handling (3) | missing template/paper (failed + next_action), corrupt file, no paper text, missing packages (failed), missing LibreOffice/poppler (partial), missing figure, CJK without fonts |
 | documentation (3) | `SKILL.md` + seven references + examples |
 | reusability (4) | scripts are stdlib+python-pptx only; the plan is plain JSON; the engine is template-agnostic |
 | sharing value (3) | the synthetic case and the selftest double as a regression suite for anyone adapting the engine |
