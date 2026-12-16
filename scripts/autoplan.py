@@ -494,9 +494,34 @@ def plan_from_deck(bundle: dict, deck: dict) -> dict:
                     anchor["source_slide"] = row["index"]
                 bullets.append({"text": text, "level": int(para.get("level") or 0),
                                 "kind": "body", "evidence": [anchor]})
+        title = row.get("title") or ""
+        title_source = row.get("title_source") or ("deck" if title else None)
+        if role != "title" and not title:
+            # text-box-only slides have no title placeholder: derive one and
+            # remove that sentence from the body so it is not shown twice
+            derived = ""
+            if bullets:
+                derived = C.clip(bullets[0].get("text") or "", 100)
+                target = C.compact(bullets[0].get("text") or "")
+                bullets = [b for b in bullets if C.compact(b.get("text") or "") != target]
+                title_source = "derived-from-body"
+            else:
+                for shape in sorted(row.get("extra_texts") or [],
+                                    key=lambda t: (t.get("top") or 0, t.get("left") or 0)):
+                    for para in shape.get("paragraphs") or []:
+                        text = C.normalize(para.get("text") or "")
+                        if text and not re.fullmatch(r"\d{1,3}", text.strip()):
+                            derived = text
+                            existing.add(C.compact(text))
+                            break
+                    if derived:
+                        break
+                title_source = "derived-from-textbox" if derived else "slide-number"
+            title = C.clip(derived, 100) if derived else "Slide %d" % row["index"]
+            row["title"] = title
+            row["title_source"] = title_source
         if role != "title":
             bullets.extend(extra_bullets(row, existing))
-        title = row.get("title") or ""
         spec = {
             "id": "s%02d" % row["index"],
             "role": role,
@@ -505,6 +530,7 @@ def plan_from_deck(bundle: dict, deck: dict) -> dict:
             "claim_support": {"status": "migrated-from-deck"},
             "source_slide": row["index"],
             "source_layout": row.get("layout"),
+            "title_source": title_source,
             "bullets": bullets,
             "notes": row.get("notes") or "",
             "evidence": [anchor for bullet in bullets for anchor in bullet["evidence"]],
@@ -608,8 +634,9 @@ def plan_from_deck(bundle: dict, deck: dict) -> dict:
             spec["figure"] = first_chart["figure"]
         extras.extend(chart_extras)
         if role == "title":
+            title_key = C.compact(spec.get("title") or "")
             subtitle_parts = [C.normalize(t["text"]) for t in row.get("extra_texts") or []
-                              if t.get("text")]
+                              if t.get("text") and C.compact(t["text"]) != title_key]
             if not subtitle_parts:
                 for box in row.get("body") or []:
                     for para in box.get("paragraphs") or []:
