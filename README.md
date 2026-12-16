@@ -22,6 +22,12 @@ For a local checkout, replace `/skills/weekly-skill` with this repository path.
 The entry script resolves its own directory, so the working directory is
 irrelevant.
 
+The baseline run is already a claim-first draft: it writes `/app/work/digest.json`
+and `/app/work/plan.json`. An agent may rewrite the plan from the digest (one
+claim per page, 2–4 verbatim-evidence bullets) and rebuild with
+`--plan /app/work/plan.json --strict`; the `--strict` gate verifies every
+quote/number/figure before building.
+
 ## What it guarantees
 
 | promise | how it is proven in the artefacts |
@@ -29,10 +35,12 @@ irrelevant.
 | the supplied template is really used | every page is created from a template layout; text lives in layout placeholders, `layout_audit.json` records which ones |
 | text is never shrunk into illegibility | type ladder relative to the template's own sizes, body floor 14 pt, page split before truncation; `deviations.md` lists every step |
 | figures keep their aspect ratio | contain-fit, deviation reported per page (target 0.000), upscale capped |
+| pages make an argument | every content page has a `claim`; `claim_support` quotes and bullet quotes pass the verbatim gate; `claim_like_rate` in `quality_summary.json` |
 | every page points at its source | `evidence_map.json`: paper page, section path, quote, figure/table reference |
 | the exported PDF matches the deck | page count, per-page text recall, image presence, embedded fonts, ink bounds (`render_report.json`) |
-| nothing is silently dropped | migration content recall, untraceable-number list, `uncertainty[]` in `result.json` |
+| nothing is silently dropped | migration content recall plus picture/table/chart object counts; extra text boxes become bullets; extra objects become pages; `uncertainty[]` in `result.json` |
 | the result is contract-shaped | every `output_contract` field is echoed and listed in `contract_report.json`, unmapped fields included |
+| contract documents are honored | `/input` files named `execution-contract` / `schema` / `interface-example` are parsed for fields and listed with provenance |
 | failure is honest | no source material / missing dependency → `status: failed` with `next_action`, never an empty deck |
 
 ## Repository layout
@@ -45,7 +53,7 @@ references/               contract, layout engine, figures, evidence, render che
                           troubleshooting, quality checklist
 examples/                 synthetic fixtures, an example plan and a trimmed example output
 SUBMISSION.md             task write-up: problem, design, measured results
-CHANGELOG.md              v0.1.0 (5/100 attempt) -> v0.2.0 (control-plane fixes)
+CHANGELOG.md              v0.1.0 (5/100) -> v0.2.0 (63.67/100) -> v0.3.0 (claim-first + migration fidelity)
 ```
 
 ## Requirements
@@ -77,16 +85,20 @@ required by this project's submission checklist.
 python scripts/selftest.py --base /tmp/deck_selftest
 ```
 
-Nine scenarios: build, migrate, reflow, no-template, CJK edge, deep/nested
+Thirteen scenarios: build, migrate, reflow, no-template, CJK edge, deep/nested
 contract, ambiguous template-vs-deck role, empty input (must end `failed` with
-`next_action`), and a CLI run from an unrelated working directory. The frontmatter
-YAML gate runs first. Expected result: `RESULT: PASS`.
+`next_action`), a CLI run from an unrelated working directory, migration
+fidelity (text boxes, two tables, two pictures, native chart, two-line title),
+an agent-authored claim-first plan accepted under `--strict`, a blocked
+hallucinated plan that leaves the baseline untouched, and contract document
+discovery. The frontmatter YAML gate runs first. Expected result: `RESULT: PASS`.
 
 ## Changelog
 
-`CHANGELOG.md` records v0.2.0: valid YAML frontmatter, absolute-path runtime card,
-`sys.path` bootstrap, stdlib-only emergency `result.json`, contract report,
-input manifest, honest `failed` status, and the new regression scenarios.
+`CHANGELOG.md` records v0.2.0 (valid YAML frontmatter, absolute-path runtime card,
+`sys.path` bootstrap, emergency `result.json`, contract report, input manifest,
+honest `failed`) and v0.3.0 (evidence digest, claim-first planning,
+migration-fidelity fixes, contract document discovery, one-page summary).
 
 ## A note on honesty
 
