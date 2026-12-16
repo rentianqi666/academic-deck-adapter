@@ -1,8 +1,8 @@
 {
  "schema": "render_report/v1",
  "pptx": "<run>/work/deck.pptx",
- "pptx_bytes": 47315,
- "pptx_sha256": "6f619b0de7fef64a75e38e68fff6ee0681e40b365120ad6662db13ef1d7d0559",
+ "pptx_bytes": 47323,
+ "pptx_sha256": "c9875f53db5383d3a4eea24d8f5ccb59dd6fbc6e3585c3a68f17617e39564c3a",
  "slides": 7,
  "requested_typefaces": [
   "Arial",
@@ -24,24 +24,30 @@
    "BAAAAA+Calibri",
    "CAAAAA+Calibri",
    "DAAAAA+Calibri",
-   "EAAAAA+ArialMT",
-   "FAAAAA+Calibri",
+   "EAAAAA+Calibri",
+   "FAAAAA+ArialMT",
    "GAAAAA+Calibri",
-   "HAAAAA+Calibri-Bold",
+   "HAAAAA+Calibri",
    "IAAAAA+Calibri-Bold",
-   "JAAAAA+Calibri"
+   "JAAAAA+Calibri-Bold",
+   "KAAAAA+Calibri",
+   "LAAAAA+Calibri",
+   "MAAAAA+Calibri"
   ],
   "font_substitutions": [],
   "font_compatible_substitutes": [
    "BAAAAA+Calibri",
    "CAAAAA+Calibri",
    "DAAAAA+Calibri",
-   "EAAAAA+ArialMT",
-   "FAAAAA+Calibri",
+   "EAAAAA+Calibri",
+   "FAAAAA+ArialMT",
    "GAAAAA+Calibri",
-   "HAAAAA+Calibri-Bold",
+   "HAAAAA+Calibri",
    "IAAAAA+Calibri-Bold",
-   "JAAAAA+Calibri"
+   "JAAAAA+Calibri-Bold",
+   "KAAAAA+Calibri",
+   "LAAAAA+Calibri",
+   "MAAAAA+Calibri"
   ],
   "font_substitution_suspected": [],
   "title_rendered_pages": 7,
@@ -63,12 +69,15 @@
     "BAAAAA+Calibri",
     "CAAAAA+Calibri",
     "DAAAAA+Calibri",
-    "EAAAAA+ArialMT",
-    "FAAAAA+Calibri",
+    "EAAAAA+Calibri",
+    "FAAAAA+ArialMT",
     "GAAAAA+Calibri",
-    "HAAAAA+Calibri-Bold",
+    "HAAAAA+Calibri",
     "IAAAAA+Calibri-Bold",
-    "JAAAAA+Calibri"
+    "JAAAAA+Calibri-Bold",
+    "KAAAAA+Calibri",
+    "LAAAAA+Calibri",
+    "MAAAAA+Calibri"
    ],
    "ink": {
     "blank": false,
@@ -84,8 +93,8 @@
   {
    "page": 2,
    "layout": "Title and Content",
-   "pptx_tokens": 25,
-   "pdf_tokens": 25,
+   "pptx_tokens": 32,
+   "pdf_tokens": 32,
    "text_recall": 1.0,
    "title_recall": 1.0,
    "pdf_images": 0,
@@ -93,19 +102,22 @@
     "BAAAAA+Calibri",
     "CAAAAA+Calibri",
     "DAAAAA+Calibri",
-    "EAAAAA+ArialMT",
-    "FAAAAA+Calibri",
+    "EAAAAA+Calibri",
+    "FAAAAA+ArialMT",
     "GAAAAA+Calibri",
-    "HAAAAA+Calibri-Bold",
+    "HAAAAA+Calibri",
     "IAAAAA+Calibri-Bold",
-    "JAAAAA+Calibri"
+    "JAAAAA+Calibri-Bold",
+    "KAAAAA+Calibri",
+    "LAAAAA+Calibri",
+    "MAAAAA+Calibri"
    ],
    "ink": {
     "blank": false,
     "margins_pct": {
      "left": 5.59,
-     "top": 11.39,
-     "right": 7.7,
+     "top": 11.64,
+     "right": 7.16,
      "bottom": 3.76
     }
    },
@@ -113,9 +125,9 @@
   }
  ],
  "status": "ok",
- "generated_at": "2026-12-15T17:20:46+0800",
- "pdf_bytes": 135604,
- "pdf_sha256": "3db17a077c0999c09a2a557146f38a7424e7ba3faba245853c831a66ce97e25e",
+ "generated_at": "2026-12-16T10:17:07+0800",
+ "pdf_bytes": 179734,
+ "pdf_sha256": "ec00b2b3d8852ef7670a09437ac12c36d945681b41352fc954f73eaaf638652e",
  "_example": {
   "note": "First two pages only."
  }
