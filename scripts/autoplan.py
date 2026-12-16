@@ -93,6 +93,11 @@ def paragraphs(paper: dict) -> list:
             if not line:
                 flush()
                 continue
+            if line.count("|") >= 2 and len([cell for cell in line.split("|")
+                                              if cell.strip()]) >= 2:
+                # table rows read by ingest.parse_pipe_tables are evidence, not prose
+                flush()
+                continue
             heading = ingest.heading_of(line)
             if heading:
                 flush()
@@ -221,6 +226,19 @@ def strip_title_noise(title: str) -> str:
 def is_generic_title(title: str) -> bool:
     key = strip_title_noise(title).lower().strip(" :\uFF1A")
     return key in GENERIC_TITLES
+
+
+def _similar_title(left: str, right: str) -> bool:
+    """Two page titles should not read as the same claim."""
+    a, b = C.compact(left or ""), C.compact(right or "")
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    length = min(len(a), len(b), 24)
+    if length >= 12 and a[:length] == b[:length]:
+        return True
+    return len(a) >= 32 and len(b) >= 32 and (a in b or b in a)
 
 
 def shorten_bullet(sentence: str, max_chars: int = 130) -> str:
@@ -754,19 +772,36 @@ def plan_from_paper(bundle: dict) -> dict:
     }]
     used_quotes = set()
     used_figures = set()
+    used_titles = {title}
 
     def pick(pool: list, want_numbers: bool = False, limit: int = 3, max_chars: int = 130) -> list:
         return best_sentences(pool, want_numbers=want_numbers, limit=limit,
                               max_chars=max_chars)
 
     def add(role: str, fallback: str, picked: list, figure: dict | None = None,
-            claim_hint: str | None = None) -> None:
+            claim_hint: str | None = None, table: dict | None = None,
+            table_label: str = "Table") -> None:
         picked = _unique_picked(picked, used_quotes)
-        if not picked and not figure:
+        if not picked and not figure and not table:
             return
-        claim = (claim_hint or "").strip() or title_from_picked(picked, fallback)
-        if not claim or is_generic_title(claim):
+        choices = []
+        if claim_hint:
+            choices.append(claim_hint)
+        choices.extend(claim_text(item.get("quote") or item.get("text") or "", fallback)
+                       for item in picked)
+        choices.append(fallback)
+        claim = ""
+        for candidate in choices:
+            candidate = (candidate or "").strip()
+            if not candidate or is_generic_title(candidate):
+                continue
+            if any(_similar_title(candidate, other) for other in used_titles):
+                continue
+            claim = candidate
+            break
+        if not claim:
             claim = title_from_picked(picked, fallback)
+        used_titles.add(claim)
         index = len(slides) + 1
         spec = {
             "id": "s%02d" % index,
@@ -791,6 +826,11 @@ def plan_from_paper(bundle: dict) -> dict:
                                      "section": None, "ref": figure.get("label"),
                                      "quote": figure.get("caption") or ""})
             used_figures.add(figure.get("label"))
+        if table:
+            spec["table"] = table
+            header = " | ".join(str(cell) for cell in table.get("header") or [])
+            spec["evidence"].append({"kind": "table", "page": None, "section": table_label,
+                                     "quote": header})
         slides.append(spec)
 
     abstract_rows = pick_rows(rows, "abstract", 2)
@@ -822,6 +862,25 @@ def plan_from_paper(bundle: dict) -> dict:
             add("picture", figure.get("label") or "Figure",
                 pick(result_rows, want_numbers=True, limit=2),
                 figure=figure, claim_hint=fig_claim)
+    table_items = [item for item in (paper.get("tables") or []) if item.get("rows")]
+    if table_items:
+        table_item = table_items[0]
+        spec_table = table_spec(table_item.get("rows") or [])
+        if spec_table:
+            caption = (table_item.get("caption") or "").strip()
+            caption_sentences = sentences(caption) if caption else []
+            table_claim = claim_text(caption_sentences[0] if caption_sentences else caption,
+                                     table_item.get("label") or "Table")
+            table_picked = []
+            if caption:
+                table_picked = [{
+                    "text": shorten_bullet(caption, 130), "quote": caption,
+                    "page": table_item.get("page"),
+                    "section": table_item.get("label") or "Table",
+                }]
+            add("content", table_item.get("label") or "Table", table_picked,
+                claim_hint=table_claim, table=spec_table,
+                table_label=table_item.get("label") or "Table")
     discussion_rows = pick_rows(rows, "discussion", 5)
     if discussion_rows:
         add("content", "Discussion" if lang == "en" else "\u8ba8\u8bba",
@@ -948,11 +1007,11 @@ def expand_to_target(plan: dict, rows: list, target: int | None) -> int:
             same = sum(1 for spec in plan["slides"]
                        if str(spec.get("title") or "").startswith(label))
             suffix = " (%d)" % (same + 1) if same else " (cont.)"
-            existing_titles = {strip_title_noise(spec.get("title") or "").lower()
-                               for spec in plan["slides"]}
+            existing_titles = [strip_title_noise(spec.get("title") or "")
+                               for spec in plan["slides"]]
             claim = title_from_picked(picked, label)
             if (not claim or is_generic_title(claim)
-                    or claim.lower() in existing_titles):
+                    or any(_similar_title(claim, other) for other in existing_titles)):
                 claim = label + suffix
             spec = {
                 "id": "tmp",
@@ -1064,7 +1123,8 @@ def build_digest_data(bundle: dict) -> dict:
                         "asset_path": (asset or {}).get("path"),
                         "asset_method": (asset or {}).get("method")})
     tables = [{"id": item.get("label"), "page": item.get("page"),
-               "caption": item.get("caption") or ""} for item in paper.get("tables") or []]
+               "caption": item.get("caption") or "",
+               "rows": len(item.get("rows") or [])} for item in paper.get("tables") or []]
     sections = [{"title": item.get("title"), "number": item.get("number"),
                  "page": item.get("page")} for item in paper.get("sections") or []][:40]
     deck_summary = None
