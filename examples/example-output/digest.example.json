@@ -1,7 +1,7 @@
 {
  "schema": "evidence_digest/v1",
  "case_id": "example-case-soil-moisture",
- "generated_at": "2026-12-16T10:30:23+0800",
+ "generated_at": "2026-12-16T10:34:52+0800",
  "mode": "build",
  "paper": {
   "name": "paper.md",
@@ -258,7 +258,8 @@
   {
    "id": "Table 1",
    "page": 1,
-   "caption": "Per-plot agreement between the fused estimate and the probe reference."
+   "caption": "Per-plot agreement between the fused estimate and the probe reference.",
+   "rows": 5
   }
  ],
  "template": null,
