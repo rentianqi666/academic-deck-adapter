@@ -74,11 +74,24 @@ Pictures embedded in a starting deck are written out byte-for-byte to
 displayed aspect ratio is compared with the intrinsic one and the difference is
 reported in `input_summary.source_deck_diagnostics.stretched_pictures` — the
 "before" number next to the rebuilt deck's `max_aspect_deviation: 0.0` "after".
+If a slide carries several pictures, the first stays on the slide and each extra
+picture becomes an explicit continuation page; nothing is dropped. The same is
+done for a second/third table.
+
+Native charts in a starting deck are counted and recorded. When LibreOffice and
+poppler are available they are rasterised from the source deck (page render,
+cropped to the chart shape) and placed as a figure with source
+`starting-deck-chart-raster`; the retention method (`raster` or `caption-card`)
+is written to the chart evidence record. Without those tools an explicit caption
+card keeps the chart's identity instead of silently deleting it. A chart-only
+slide keeps its chart on the same page rather than leaving an empty title page.
 
 ## 6. What this does not do
 
-* It does not read data out of a chart image; charts are pictures unless the case
-  supplies a table.
+* It does not read data out of a chart image; native charts are rasterised to a
+  picture (or kept as a caption card), not re-created as editable chart objects.
+* It does not deep-copy SmartArt, animations or chart XML; those are reported as
+  limitations, not silently reconstructed.
 * It does not vectorise rasters; a page crop is a raster at ~200 dpi.
 * It does not replace a figure whose file is missing: it says so on the page and in
   the audit.
