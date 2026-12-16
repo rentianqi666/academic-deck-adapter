@@ -178,10 +178,12 @@ flagged, not hidden.
 ## Dependencies
 
 Required: Python 3.9+, `python-pptx`, `Pillow`. Optional: `pypdf` (PDF text when
-poppler is absent), LibreOffice (`soffice`), poppler (`pdftotext`, `pdftoppm`),
-PyYAML (only for the package self-check). `requirements.txt` lists the Python
-packages. Missing optional tools only degrade checks; missing required packages
-produce an explicit `failed` result.
+poppler is absent), `python-docx` (DOCX reading; a standard-library fallback uses
+`zipfile` + `ElementTree` when it is absent), LibreOffice (`soffice`), poppler
+(`pdftotext`, `pdftoppm`), tesseract (OCR fallback for image-only PDFs), PyYAML
+(only for the package self-check). `requirements.txt` lists the Python packages.
+Missing optional tools only degrade checks; missing required packages produce
+an explicit `failed` result.
 
 ## Limits
 
@@ -191,6 +193,11 @@ produce an explicit `failed` result.
 - No SmartArt or animation editing. Native charts are rasterised into a picture or
   kept as an explicit caption card; they are not re-editable chart objects.
 - Vector figures are rasterised (~200 dpi crop); check `evidence_map.figure.method`.
+- Scanned PDFs need poppler + tesseract for the OCR fallback; when they are absent
+  the run fails with a `next_action` rather than inventing content. OCR text is
+  flagged in `result.uncertainty`.
+- Templates may be 4:3 or expose only a couple of layouts; slide size and the
+  available layouts are read from the template, and no layout is assumed to exist.
 
 ## Files
 
@@ -206,7 +213,7 @@ scripts/plan_lint.py         pre-build verification gate (quotes, numbers, figur
 scripts/deck_build.py        layout engine: placeholders, fit ladder, figures, chrome
 scripts/render_check.py      pptx -> pdf -> png verification
 scripts/finalize.py          result.json, summaries, contract report, evidence map, manifest
-scripts/selftest.py          synthetic regression scenarios (13)
+scripts/selftest.py          synthetic regression scenarios (18)
 scripts/pptx_io.py           theme/layout/placeholder introspection, deck reading
 scripts/common.py            text metrics, normalisation, subprocess helpers
 references/                  contract, layout engine, figures, evidence, render checks,
