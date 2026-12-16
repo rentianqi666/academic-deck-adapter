@@ -8,7 +8,8 @@
   "footer": "Two samples and one flight",
   "language": "en",
   "audience": "internal lab meeting",
-  "duration_min": 10
+  "duration_min": 10,
+  "claim_style": "claim-first"
  },
  "slides": [
   {
@@ -16,12 +17,17 @@
    "role": "title",
    "title": "Two samples and one flight: a cheap soil-moisture survey",
    "subtitle": "Example Author A, Example Author B - Example Institute (demo data)",
-   "notes": "Cover: state the question, the field site and the time budget (10 minutes)."
+   "notes": "Cover: state the question, the field site and the time budget (10 minutes).",
+   "claim": "Two samples and one flight: a cheap soil-moisture survey",
+   "claim_support": {
+    "status": "title",
+    "quotes": []
+   }
   },
   {
    "id": "s02",
    "role": "section",
-   "title": "Research question",
+   "title": "Can two samples plus one flight be accurate enough?",
    "bullets": [
     {
      "text": "Can a two-sample calibration plus one drone flight be accurate enough for irrigation scheduling on small plots?",
@@ -35,12 +41,23 @@
      ]
     }
    ],
-   "notes": "Page 2: the question is deliberately narrow - small plots, one farm, one season."
+   "notes": "Page 2: the question is deliberately narrow - small plots, one farm, one season.",
+   "claim": "Can two samples plus one flight be accurate enough?",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "1 Introduction",
+      "quote": "can a two-sample calibration, combined with one drone flight, be accurate enough for irrigation scheduling on small plots"
+     }
+    ]
+   }
   },
   {
    "id": "s03",
    "role": "content",
-   "title": "Methods",
+   "title": "Four plots, 240 readings each, one 60 m flight",
    "bullets": [
     {
      "text": "Four plots of 0.25 hectare, 240 probe readings per plot on a 5 m grid at 5 cm and 20 cm depth.",
@@ -76,12 +93,23 @@
      ]
     }
    ],
-   "notes": "Page 3: emphasise why the model is kept linear - it is a design constraint, not laziness."
+   "notes": "Page 3: emphasise why the model is kept linear - it is a design constraint, not laziness.",
+   "claim": "Four plots, 240 readings each, one 60 m flight",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "2 Methods",
+      "quote": "Each plot received 240 probe readings on a 5 m grid at two depths (5 cm and 20 cm)"
+     }
+    ]
+   }
   },
   {
    "id": "s04",
    "role": "content",
-   "title": "Results: accuracy",
+   "title": "RMSE stayed at or below 0.031 m3/m3 in every plot",
    "bullets": [
     {
      "text": "Root mean square error 0.028 m3/m3 at 5 cm and 0.031 m3/m3 at 20 cm; bias below 0.004 m3/m3 in every plot.",
@@ -130,12 +158,23 @@
     ],
     "note": "verbatim from Table 1"
    },
-   "notes": "Page 4: the per-plot table is the honest version - the aggregate hides the spread."
+   "notes": "Page 4: the per-plot table is the honest version - the aggregate hides the spread.",
+   "claim": "RMSE stayed at or below 0.031 m3/m3 in every plot",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "3 Results",
+      "quote": "Root mean square error was 0.028 m3/m3 at 5 cm depth and 0.031 m3/m3 at 20 cm depth"
+     }
+    ]
+   }
   },
   {
    "id": "s05",
    "role": "content",
-   "title": "Results: time saved",
+   "title": "Field time fell 38%, from 92 to 57 minutes per hectare",
    "bullets": [
     {
      "text": "Field time fell from 92 minutes per hectare to 57 minutes per hectare, a reduction of 38%.",
@@ -160,12 +199,23 @@
      ]
     }
    ],
-   "notes": "Page 5: point at Figure 2 when saying 38%; do not read the error bars out loud."
+   "notes": "Page 5: point at Figure 2 when saying 38%; do not read the error bars out loud.",
+   "claim": "Field time fell 38%, from 92 to 57 minutes per hectare",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "3 Results",
+      "quote": "Field time fell from 92 minutes per hectare to 57 minutes per hectare, a reduction of 38%"
+     }
+    ]
+   }
   },
   {
    "id": "s06",
    "role": "content",
-   "title": "Limitations",
+   "title": "One farm, one season, and a 0.02 m3/m3 reference uncertainty",
    "bullets": [
     {
      "text": "One farm, one season; only two survey days followed rainfall above 10 mm, so crusted surfaces are under-represented.",
@@ -190,12 +240,23 @@
      ]
     }
    ],
-   "notes": "Page 6: say the reference uncertainty out loud; it bounds every claim on the previous page."
+   "notes": "Page 6: say the reference uncertainty out loud; it bounds every claim on the previous page.",
+   "claim": "One farm, one season, and a 0.02 m3/m3 reference uncertainty",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "5 Limitations",
+      "quote": "only two survey days followed rainfall above 10 mm, so the retrieval may degrade there"
+     }
+    ]
+   }
   },
   {
    "id": "s07",
    "role": "section",
-   "title": "Take-aways",
+   "title": "Next campaign: denser rainfall sampling on crusted surfaces",
    "bullets": [
     {
      "text": "Two samples plus one flight: 38% less field time and RMSE near 0.03 m3/m3 on four plots.",
@@ -220,7 +281,18 @@
      ]
     }
    ],
-   "notes": "Page 7: close on the open question, not on the number."
+   "notes": "Page 7: close on the open question, not on the number.",
+   "claim": "Next campaign: denser rainfall sampling on crusted surfaces",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "6 Conclusion",
+      "quote": "A two-sample calibration with one drone flight reduced field time by 38% while holding root-mean-square error near 0.03 m3/m3"
+     }
+    ]
+   }
   }
  ]
 }
