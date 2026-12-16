@@ -31,10 +31,12 @@ self-test asserts mechanically.
 | 22 | migrated pictures/tables/charts and extra text boxes survived | `stats.completeness.object_counts`, `dropped_objects`, `extra_texts` bullets |
 | 23 | contract documents in `/input` were honored | `contract_report.documents`, `field_sources`, `contract_tree` |
 | 24 | a human can read the result in one page | `SUMMARY.md`, `quality_summary.json`, `evidence_summary.json` |
+| 25 | paper tables become table pages with verbatim header/rows | `plan.json` table pages, `layout_audit.slides[].table` |
+| 26 | table header uses the template's accent colour | `layout_audit.slides[].table.style` |
 
 ## 2. Self-test expectations (`scripts/selftest.py`)
 
-The frontmatter YAML gate runs first. Eighteen scenarios, each in a temporary
+The frontmatter YAML gate runs first. Nineteen scenarios, each in a temporary
 directory, each with the same assertions plus scenario-specific ones.
 
 | scenario | what it proves | extra assertion |
@@ -57,6 +59,7 @@ directory, each with the same assertions plus scenario-specific ones.
 | `minimal-template` | template with only Title Slide + Title and Content | only those two layouts are used |
 | `textbox-deck` | starting deck made only of free text boxes | titles derived, content recall complete, no dropped objects |
 | `scanned-pdf` | image-only PDF | OCR path entered; OCR unavailable → honest failure with remedy |
+| `paper-table` | Markdown paper with a pipe table | table page header/rows from the paper; content claims pairwise distinct |
 
 Common assertions on every scenario:
 
@@ -78,7 +81,7 @@ Common assertions on every scenario:
 * migration scenarios have no `dropped_objects`; build scenarios have
   `claim_like_rate ≥ 0.5`.
 
-Expected full run on a laptop without LibreOffice: all eighteen scenarios PASS, with
+Expected full run on a laptop without LibreOffice: all nineteen scenarios PASS, with
 `render.status: degraded` (the reason is recorded, not hidden). On an image with
 LibreOffice and poppler, `render.status` becomes `ok` and `previews/` is populated.
 
@@ -109,7 +112,7 @@ from an unrelated CWD; `requirements.txt` is missing.
 | method improvement (5) | font-metric fit ladder with a hard floor, split-before-truncate; anchor verification as a build gate; migration object-fidelity accounting |
 | innovation evidence (5) | `deviations.md` + `lint_report` show what was rejected and why, not just what was produced |
 | callability (3) | `run_case.py` one-liner, documented I/O, contract echo |
-| stability (4) | eighteen scenarios, deterministic plan/audit, guarded imports and finalize, stdlib emergency result, no network |
+| stability (4) | nineteen scenarios, deterministic plan/audit, guarded imports and finalize, stdlib emergency result, no network |
 | error handling (3) | missing template/paper (failed + next_action), corrupt file, no paper text, missing packages (failed), missing LibreOffice/poppler (partial), missing figure, CJK without fonts |
 | documentation (3) | `SKILL.md` + seven references + examples |
 | reusability (4) | scripts are stdlib+python-pptx only; the plan is plain JSON; the engine is template-agnostic |
