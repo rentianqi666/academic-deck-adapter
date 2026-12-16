@@ -131,6 +131,7 @@ pages, and migration `completeness_recall` near 1 with no `dropped_objects`.
 | template | an explicit case field, or the pptx whose role is `template` in `task.md`, else name hints, else fewest content slides | 16:9 master/layout template is generated and recorded |
 | starting deck | an explicit case field, `task.md` mention, name hints, else most text | single pptx with ≥3 content slides is used as both template and deck (reflow) |
 | figures | `figure.path` / `figures[]`, images in the deck, rasters inside the paper PDF, chart rasters from the source deck, or a page crop around the caption | a caption card is placed and `figure-missing` recorded |
+| tables | pipe tables in Markdown / DOCX (rows joined with ` | `) joined to the `Table N` caption registry; deck tables are migrated verbatim | no table page is invented; `plan_lint` records table counts |
 | charts (starting deck) | native charts are rasterised from the source deck; if that tool is absent an explicit caption card is placed | recorded per page, never silently dropped |
 | contract | `output_contract` / `outputContract` / `contract` (object, array or nesting) plus fields found in `/input` documents named like `execution-contract`, `schema`, `interface-example`, `deliverables` | canonical fields only |
 
@@ -213,7 +214,7 @@ scripts/plan_lint.py         pre-build verification gate (quotes, numbers, figur
 scripts/deck_build.py        layout engine: placeholders, fit ladder, figures, chrome
 scripts/render_check.py      pptx -> pdf -> png verification
 scripts/finalize.py          result.json, summaries, contract report, evidence map, manifest
-scripts/selftest.py          synthetic regression scenarios (18)
+scripts/selftest.py          synthetic regression scenarios (19)
 scripts/pptx_io.py           theme/layout/placeholder introspection, deck reading
 scripts/common.py            text metrics, normalisation, subprocess helpers
 references/                  contract, layout engine, figures, evidence, render checks,
