@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.0 - 2026-12-16
+
+Attempt 4 (`165915`) submitted v0.4.0. This release improves content richness
+(paper tables, distinct claims) and visual consistency (styled tables, fallback
+template palette) rather than adding new risk to the control plane.
+
+### Added
+
+- Pipe-table extraction (`ingest.parse_pipe_tables`) for Markdown papers and DOCX
+  tables whose cells are joined with ` | `. Table rows are excluded from prose
+  evidence paragraphs, and `paper["tables"]` keeps the parsed rows next to the
+  caption registry.
+- Build mode now turns the first captioned paper table into a table page with the
+  verbatim header and rows; the table header/caption is also an evidence record.
+- Claim-title novelty: deterministic planning and page expansion reject titles
+  that are identical or near-identical (prefix/substring) to an earlier page, so
+  two content pages do not repeat the same claim.
+- Table pages use the template's theme `accent1` for the header fill with white
+  bold text and alternating banded rows; the generated fallback template now sets
+  a restrained accent palette (`accent1`-`accent4`) so its tables and theme
+  colours are coherent.
+- `selftest.py` grows to 19 scenarios: `paper-table` asserts that a Markdown
+  table becomes a table page with the expected header/rows and that content
+  claims are pairwise distinct.
+
 ## v0.4.0 - 2026-12-16
 
 Attempt 3 (`165908`) submitted v0.3.0 (claim-first planning, migration fidelity,
