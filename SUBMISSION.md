@@ -1,7 +1,7 @@
 # 学术 PPT 模板与格式适配 · 作品说明
 
 **作品**：`academic-deck-adapter`（一个可被 Agent 调用的 Skill：论文 + 模板/旧稿 → 可编辑、模板原生的学术汇报，带 claim-first 论证规划、页级证据映射、契约报告与导出核对）
-**版本**：v0.3.0（v0.1.0 首次提交 5/100；v0.2.0 修复装载与运行链后 63.67/100；v0.3.0 补内容规划与迁移保真，见第四、五节）
+**版本**：v0.4.0（v0.1.0 首次提交 5/100；v0.2.0 修复装载与运行链后 63.67/100；v0.3.0 补内容规划、迁移保真与契约，已交 attempt 165908；v0.4.0 补隐藏输入鲁棒性，见第四、五节）
 **公开链接**：见同目录 `GITHUB_URL.txt`
 
 ---
@@ -98,7 +98,7 @@ python3 scripts/preflight.py --dir . --expect-skill academic-deck-adapter
 
 v0.3.0 重跑 arXiv 1706.03762v7（*Attention Is All You Need*，15 页）：9 页成稿，claim-first 标题（如 “We propose a new simple network architecture, the Transformer…”），标题/作者正确识别（不再把页眉的 NIPS 会议行当标题），图 2 从 PDF 内嵌栅格取用（382 dpi，比例偏差 0.000），20 条页级锚点，引文逐字命中率 1.0，18/18 个数字可追溯，`claim_like_rate` 1.0，LibreOffice 导出 9/9 页、逐页文本召回最低 0.95、无字体替换、无墨迹越界。
 
-### 3. 回归套件（`scripts/selftest.py`，13 个场景全 PASS）
+### 3. 回归套件（`scripts/selftest.py`，18 个场景全 PASS）
 
 | 场景 | 页数 | 正文最小字号 | 引文逐字率 | 数字可追溯 | 导出核对 |
 |-|-|-|-|-|-|
@@ -115,8 +115,15 @@ v0.3.0 重跑 arXiv 1706.03762v7（*Attention Is All You Need*，15 页）：9 �
 | claim-plan（Agent 手写 claim-first 计划 + `--strict`） | 5 | 20 pt | 1.0 | 16/16 | 未渲染 |
 | strict-block（伪造引文 + `--strict`，基线不被覆盖） | 0 | — | — | — | `blocked`，`result.json` 哈希不变 |
 | contract-doc（execution-contract/interface-example 扫描） | 9 | 20 pt | 1.0 | 28/28 | 未渲染 |
+| docx-paper（仅标准库生成的 DOCX） | 7 | 20 pt | 1.0 | 11/11 | 未渲染；另断言 stdlib DOCX 回退能读出正文、标题正确 |
+| template-4x3（4:3 模板） | 9 | 20 pt | 1.0 | 28/28 | 未渲染；断言语义尺寸与页面全部使用给定模板 layout |
+| minimal-template（仅 2 个 layout） | 9 | 20 pt | 1.0 | 28/28 | 未渲染；断言只使用 Title Slide / Title and Content |
+| textbox-deck（旧稿全部由文本框组成） | 5 | 20 pt | 1.0 | 7/7 | 未渲染；断言标题从文本框派生、内容召回 1.0 |
+| scanned-pdf（无文本层 PDF） | 0 | — | — | — | 未渲染；断言进入 OCR 路径；本机无 tesseract，结果诚实 `failed` + `next_action` |
 
 另外断言：每页都用模板 layout、无继承违规、标题几何一致、无拉伸图、每页有讲稿、锚点数 ≥ 页数、契约字段全部回显且列出 unmapped、`contract_report.json` / `input_manifest` / `plan_provenance` / `run_context` / `digest.json` / `SUMMARY.md` / `quality_summary.json` / `evidence_summary.json` / `speaker_notes.md` 齐备；迁移类还断言内容召回 ≥ 0.9 且 `dropped_objects` 为空；build 类断言 `claim_like_rate` ≥ 0.5。`migrate-fidelity` 证明两段标题合并、非占位符文本框入 bullet、两张表与两张图都保留、原生图表被栅格化/显式说明；`claim-plan` 证明 Agent 手写 claim 标题通过 `--strict`；`strict-block` 证明伪造引文/数字会被 `--strict` 拦住且基线 `result.json` 不被覆盖；`contract-doc` 证明文档字段被发现、映射并记录来源。
+
+注：v0.4 的 18 个场景在本机完整报告中全部 PASS；`scanned-pdf` 因本机没有 tesseract 走的是“诚实失败”分支，官方运行时若有 tesseract 会走 OCR 分支（两条分支都有断言）。
 
 ### 4. 效率与可复现
 
@@ -128,10 +135,11 @@ v0.3.0 重跑 arXiv 1706.03762v7（*Attention Is All You Need*，15 页）：9 �
 
 本题的正式对照（白板）由平台生成，参赛者不得自造。本作品能做的是**把对照所需的两侧测量都自动化**：同一套脚本既定旧稿缺陷、又定新稿指标，因此任何第三方用同一案例、同一模板、同一导出环境重跑，都能得到可比较的数字。
 
-## 四、提交历史与复盘（v0.1.0 → v0.2.0 → v0.3.0）
+## 四、提交历史与复盘（v0.1.0 → v0.2.0 → v0.3.0 → v0.4.0）
 
 - **attempt 161868（2026-12-14）：5 / 100**。官方评语："did not find a complete, genuinely-derived solution"。
 - **attempt 164277（2026-12-15）：63.67 / 100**。官方评语："Received and graded in full. Solid — refine for a more complete and rigorous solution." 装载与运行链已打通，剩余差距按第二轮外部评审与源码复核指向内容规划质量与迁移保真。
+- **attempt 165908（2026-12-16）：v0.3.0 已提交（queued）**，本版对应其反馈前的第三版实现；v0.4.0 是第四版（隐藏输入鲁棒性）。
 - **复盘确认的硬伤**：v0.1.0 的 `SKILL.md` frontmatter 里 `description` 是未加引号的纯量且含 `: `，PyYAML 报 `ScannerError: mapping values are not allowed here`。本机 DeepSeek Harness 的 `@deepseek-ai/dsh-skill-filesystem` 装载器在 frontmatter 解析失败时直接 `return`（只在日志留一条 `invalid YAML frontmatter`），因此 Skill 根本不会被注册——3 个案例等于在"没有 Skill"的状态下跑。
 - **v0.2.0 修复**：
   1. `SKILL.md` 重写为合法 YAML 块标量 frontmatter + 前 40 行运行卡（绝对入口、`<SKILL_DIR>`、python3 回退、完成判据、失败行为）；文档从 12 KB 压到 8.7 KB，细节下沉 `references/`；
@@ -148,18 +156,26 @@ v0.3.0 重跑 arXiv 1706.03762v7（*Attention Is All You Need*，15 页）：9 �
 4. **评测可见性（G6）**：新增一页 `SUMMARY.md`、扁平 `quality_summary.json`（继承/字号/图表/渲染/证据/claim/契约）、`evidence_summary.json`、`speaker_notes.md` 与 `result.quality_summary`/`contract_tree`；这些文件排在 artifacts 前列，评委不必翻深层 JSON。
 5. **其它**：Markdown 论文以引用块（`>`）开头时，标题/作者取第一个真实 `#` 标题与 `Authors:` 行，页眉会议行不再被当作标题/摘要句；证据列表按 quote 去重；`selftest.py` 扩到 13 个场景并把迁移保真、claim-first 计划、严格门禁、契约文档发现纳入门禁。
 
+### v0.4.0 的针对性修复（隐藏输入鲁棒性，针对 G5）
+
+1. **DOCX 无依赖读取**：`ingest._docx_text_stdlib` 用 `zipfile` + `ElementTree` 读 `word/document.xml` 与表格；python-docx 缺失或返回空时自动回退，新增 `docx-paper` 场景（仅标准库生成 DOCX）验证。
+2. **扫描 PDF 的 OCR 兜底**：PDF 文本层少于 80 字符时，若 `pdftoppm` + `tesseract` 可用则 OCR 最多 12 页（页来源记为 `ocr:tesseract`），并写入 `paper.ocr_used` 与 `result.uncertainty` 提醒核对数字；工具缺失时记录 `paper.ocr.unavailable` 并诚实 `failed` + `next_action`；新增 `scanned-pdf` 场景。
+3. **模板变体**：4:3 模板保留原尺寸；只有 Title Slide + Title and Content 两个 layout 的模板仍可成稿且不越界；新增 `template-4x3`、`minimal-template` 两个场景。
+4. **纯文本框旧稿**：没有标题占位符的页面从第一条正文/文本框派生标题（并去掉该行避免重复、标题页副标题不再重复标题）；迁移召回对复用的标题去重；新增 `textbox-deck` 场景，内容召回 1.0、无对象丢失。
+5. **门禁**：`--strict` 已在 v0.3 阻断任何未验证引文/数字/未知图号；v0.4 回归扩到 18 个场景，全部通过；另手工验证了 4:3、最小 layout、DOCX、纯文本框、扫描 PDF、损坏模板回退与 `--strict` 基线保护。
+
 ## 五、交付内容
 
 ```
 SKILL.md                      Skill 本体（运行卡、输入输出、完成判据、异常处理）
-requirements.txt              python-pptx / Pillow（pypdf、PyYAML 可选）
+requirements.txt              python-pptx / Pillow（pypdf、python-docx、PyYAML 可选；DOCX 有标准库回退）
 scripts/                      12 个脚本：run_case, preflight, ingest, digest, autoplan, plan_lint,
                               deck_build, render_check, finalize, selftest, pptx_io, common
 references/                   7 篇说明：契约、版式引擎、图表、证据、渲染核对、故障排查、质量清单
 examples/                     合成案例 + claim-first 示例计划 + 示例输出（result/quality/evidence/
                               contract/digest/SUMMARY/speaker notes；二进制不入库）
 SUBMISSION.md                 本文件
-CHANGELOG.md                  v0.1.0 → v0.2.0 → v0.3.0 变更记录
+CHANGELOG.md                  v0.1.0 → v0.2.0 → v0.3.0 → v0.4.0 变更记录
 LICENSE                       MIT
 GITHUB_URL.txt                公开链接
 ```
