@@ -86,6 +86,17 @@ is written to the chart evidence record. Without those tools an explicit caption
 card keeps the chart's identity instead of silently deleting it. A chart-only
 slide keeps its chart on the same page rather than leaving an empty title page.
 
+## 5.1 Paper tables
+
+Markdown pipe tables and DOCX tables (rows joined with ` | `) are parsed by
+`ingest.parse_pipe_tables`; table rows are kept out of prose evidence. The build
+planner turns the first caption-matched table into a page with the verbatim
+header and rows (up to 9 rows / 6 columns), and the table header is recorded as
+evidence. Table headers use the template theme's `accent1` fill with white bold
+text and banded rows; `layout_audit.slides[].table.style` records the styling.
+PDF tables without pipe separators are not reconstructed (the caption registry
+still records them).
+
 ## 6. What this does not do
 
 * It does not read data out of a chart image; native charts are rasterised to a
