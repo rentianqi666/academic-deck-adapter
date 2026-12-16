@@ -1,0 +1,275 @@
+{
+ "schema": "evidence_digest/v1",
+ "case_id": "example-case-soil-moisture",
+ "generated_at": "2026-12-16T10:17:07+0800",
+ "mode": "build",
+ "paper": {
+  "name": "paper.md",
+  "kind": "md",
+  "title": "A Lightweight Sensor-Fusion Workflow for Soil-Moisture Surveys",
+  "authors": "Example Author A, Example Author B — Example Institute (demo data)",
+  "language": "en",
+  "pages": 1,
+  "chars": 4952
+ },
+ "brief": {
+  "audience": "internal lab meeting",
+  "duration_min": 10,
+  "slide_count": 8,
+  "language": "en"
+ },
+ "contract": {
+  "source": "output_contract",
+  "fields": [
+   "deck_path",
+   "evidence_map",
+   "render_status",
+   "slide_count",
+   "status",
+   "uncertainty"
+  ]
+ },
+ "sections": [
+  {
+   "title": "Abstract",
+   "number": "",
+   "page": 1
+  },
+  {
+   "title": "Introduction",
+   "number": "1",
+   "page": 1
+  },
+  {
+   "title": "Methods",
+   "number": "2",
+   "page": 1
+  },
+  {
+   "title": "Results",
+   "number": "3",
+   "page": 1
+  },
+  {
+   "title": "Discussion",
+   "number": "4",
+   "page": 1
+  },
+  {
+   "title": "Limitations",
+   "number": "5",
+   "page": 1
+  },
+  {
+   "title": "Conclusion",
+   "number": "6",
+   "page": 1
+  }
+ ],
+ "evidence": [
+  {
+   "kind": "other",
+   "page": 1,
+   "section": "Front matter",
+   "quote": "A Lightweight Sensor-Fusion Workflow for Soil-Moisture Surveys",
+   "has_number": false,
+   "chars": 62,
+   "id": "E001"
+  },
+  {
+   "kind": "other",
+   "page": 1,
+   "section": "Front matter",
+   "quote": "Authors: Example Author A, Example Author B — Example Institute (demo data)",
+   "has_number": false,
+   "chars": 75,
+   "id": "E002"
+  },
+  {
+   "kind": "abstract",
+   "page": 1,
+   "section": "Abstract",
+   "quote": "We describe a lightweight sensor-fusion workflow that combines low-cost capacitive probes with a single drone flight to survey soil moisture over small agricultural plots.",
+   "has_number": false,
+   "chars": 171,
+   "id": "E003"
+  },
+  {
+   "kind": "abstract",
+   "page": 1,
+   "section": "Abstract",
+   "quote": "Across four plots and 240 probe readings, the workflow reduced field time per hectare by 38% compared with a hand-held survey while keeping root-mean-square error below 0.031 m3/m3.",
+   "has_number": true,
+   "chars": 181,
+   "id": "E004"
+  },
+  {
+   "kind": "abstract",
+   "page": 1,
+   "section": "Abstract",
+   "quote": "The workflow needs only two calibration samples per plot and runs on a laptop.",
+   "has_number": false,
+   "chars": 78,
+   "id": "E005"
+  },
+  {
+   "kind": "abstract",
+   "page": 1,
+   "section": "Abstract",
+   "quote": "We discuss where the approach is likely to fail, in particular on crusted or waterlogged surfaces, and we release the processing script together with the derived tables.",
+   "has_number": false,
+   "chars": 169,
+   "id": "E006"
+  },
+  {
+   "kind": "background",
+   "page": 1,
+   "section": "Introduction",
+   "quote": "Soil-moisture surveys are a routine part of irrigation planning, yet they remain labour intensive.",
+   "has_number": false,
+   "chars": 98,
+   "id": "E007"
+  },
+  {
+   "kind": "background",
+   "page": 1,
+   "section": "Introduction",
+   "quote": "A typical hand-held survey covers a hectare in roughly 90 minutes and produces a single depth profile per sampling point.",
+   "has_number": true,
+   "chars": 121,
+   "id": "E008"
+  },
+  {
+   "kind": "background",
+   "page": 1,
+   "section": "Introduction",
+   "quote": "Recent work has shown that drone imagery can interpolate between points, but calibration remains the bottleneck: without local calibration the retrieved values drift with soil texture and surface roughness.",
+   "has_number": false,
+   "chars": 206,
+   "id": "E009"
+  },
+  {
+   "kind": "background",
+   "page": 1,
+   "section": "Introduction",
+   "quote": "This note asks a narrow question: can a two-sample calibration, combined with one drone flight, be accurate enough for irrigation scheduling on small plots?",
+   "has_number": false,
+   "chars": 156,
+   "id": "E010"
+  },
+  {
+   "kind": "background",
+   "page": 1,
+   "section": "Introduction",
+   "quote": "We report a field comparison on four plots, with the hand-held survey treated as the reference, and we publish the processing script so that the comparison can be re-run.",
+   "has_number": false,
+   "chars": 170,
+   "id": "E011"
+  },
+  {
+   "kind": "method",
+   "page": 1,
+   "section": "Methods",
+   "quote": "We installed four plots of 0.25 hectare each on a single farm.",
+   "has_number": true,
+   "chars": 62,
+   "id": "E012"
+  }
+ ],
+ "numbers": [
+  {
+   "value": "240",
+   "page": 1,
+   "section": "Abstract",
+   "context": "Across four plots and 240 probe readings, the workflow reduced field time per hectare by 38% compared with a hand-held survey while keeping root-mean-square…"
+  },
+  {
+   "value": "38%",
+   "page": 1,
+   "section": "Abstract",
+   "context": "Across four plots and 240 probe readings, the workflow reduced field time per hectare by 38% compared with a hand-held survey while keeping root-mean-square…"
+  },
+  {
+   "value": "0.031",
+   "page": 1,
+   "section": "Abstract",
+   "context": "Across four plots and 240 probe readings, the workflow reduced field time per hectare by 38% compared with a hand-held survey while keeping root-mean-square…"
+  },
+  {
+   "value": "90",
+   "page": 1,
+   "section": "Introduction",
+   "context": "A typical hand-held survey covers a hectare in roughly 90 minutes and produces a single depth profile per sampling point."
+  },
+  {
+   "value": "0.25",
+   "page": 1,
+   "section": "Methods",
+   "context": "We installed four plots of 0.25 hectare each on a single farm."
+  },
+  {
+   "value": "20",
+   "page": 1,
+   "section": "Methods",
+   "context": "Each plot received 240 probe readings on a 5 m grid at two depths (5 cm and 20 cm), collected with a commercial capacitance probe."
+  },
+  {
+   "value": "60",
+   "page": 1,
+   "section": "Methods",
+   "context": "Directly after each survey we flew a fixed-wing drone at 60 m above ground with a multispectral camera, and we recorded the surface temperature with a…"
+  },
+  {
+   "value": "0.028",
+   "page": 1,
+   "section": "Results",
+   "context": "Root mean square error was 0.028 m3/m3 at 5 cm depth and 0.031 m3/m3 at 20 cm depth, and the bias stayed below 0.004 m3/m3 in every plot."
+  },
+  {
+   "value": "0.004",
+   "page": 1,
+   "section": "Results",
+   "context": "Root mean square error was 0.028 m3/m3 at 5 cm depth and 0.031 m3/m3 at 20 cm depth, and the bias stayed below 0.004 m3/m3 in every plot."
+  },
+  {
+   "value": "92",
+   "page": 1,
+   "section": "Results",
+   "context": "Field time fell from 92 minutes per hectare to 57 minutes per hectare, a reduction of 38%, because the drone flight replaced two thirds of the walking…"
+  }
+ ],
+ "figures": [
+  {
+   "id": "Figure 1",
+   "page": 1,
+   "caption": "Scatter plot of fused volumetric water content against the probe",
+   "asset_path": null,
+   "asset_method": null
+  },
+  {
+   "id": "Figure 2",
+   "page": 1,
+   "caption": "Field time per hectare for the hand-held survey and the fused workflow,",
+   "asset_path": null,
+   "asset_method": null
+  }
+ ],
+ "tables": [
+  {
+   "id": "Table 1",
+   "page": 1,
+   "caption": "Per-plot agreement between the fused estimate and the probe reference."
+  }
+ ],
+ "template": null,
+ "source_deck": null,
+ "rules": {
+  "verbatim_bullets": "each bullet text is a verbatim excerpt of the paper; its evidence.quote is the full source sentence",
+  "claim_style": "one page = one claim; claim titles may be editorial summaries supported by the page's evidence; never invent facts or numbers",
+  "numbers": "numbers with two or more digits must exist verbatim in the source",
+  "figures": "refer only to figure/table ids listed in this digest"
+ },
+ "_example": {
+  "note": "Trimmed evidence digest (12 evidence rows, 10 numbers)."
+ }
+}
