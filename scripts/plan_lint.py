@@ -400,7 +400,16 @@ def verify_completeness(plan: dict, bundle: dict, report: dict) -> dict:
                 parts.extend(str(cell) for cell in cells or [])
         for chart in row.get("chart_objects") or []:
             parts.append(chart.get("title") or "")
-        return C.tokens(" ".join(part for part in parts if part))
+        # a derived title re-uses text that is still present in the text boxes;
+        # count each distinct chunk once so the recall denominator is not inflated
+        seen, unique = set(), []
+        for part in parts:
+            key = C.compact(part)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            unique.append(part)
+        return C.tokens(" ".join(unique))
 
     def spec_tokens(specs: list) -> list:
         parts = []
