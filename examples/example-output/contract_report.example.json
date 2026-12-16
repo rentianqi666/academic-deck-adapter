@@ -19,6 +19,59 @@
   "status",
   "uncertainty"
  ],
+ "field_sources": {
+  "deck_path": "output_contract",
+  "slide_count": "output_contract",
+  "status": "output_contract",
+  "evidence_map": "output_contract",
+  "render_status": "output_contract",
+  "uncertainty": "output_contract"
+ },
+ "documents": [],
+ "tree": {
+  "deck_path": {
+   "value": "<run>/out/deck.pptx",
+   "mapped": true
+  },
+  "slide_count": {
+   "value": 7,
+   "mapped": true
+  },
+  "status": {
+   "value": "ok",
+   "mapped": true
+  },
+  "evidence_map": {
+   "value": {
+    "map_path": "<run>/out/evidence_map.json",
+    "pages": 7,
+    "pages_with_sources": 6,
+    "anchors": 11,
+    "unverified_anchors": 0,
+    "figure_pages": 0
+   },
+   "mapped": true
+  },
+  "render_status": {
+   "value": {
+    "status": "ok",
+    "pages": 7,
+    "page_count_matches": true,
+    "text_recall_min": 0.9474,
+    "images_missing_pages": [],
+    "ink_within_page": true,
+    "font_substitutions": [],
+    "preview_pages": 7
+   },
+   "mapped": true
+  },
+  "uncertainty": {
+   "value": [
+    "No pptx template was supplied by the case; a 16:9 master/layout template was generated and used, which is recorded as a fallback."
+   ],
+   "mapped": true
+  }
+ },
  "mapped": [
   {
    "field": "deck_path",
