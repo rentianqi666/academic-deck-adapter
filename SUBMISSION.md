@@ -1,7 +1,7 @@
 # 学术 PPT 模板与格式适配 · 作品说明
 
 **作品**：`academic-deck-adapter`（一个可被 Agent 调用的 Skill：论文 + 模板/旧稿 → 可编辑、模板原生的学术汇报，带 claim-first 论证规划、页级证据映射、契约报告与导出核对）
-**版本**：v0.4.0（v0.1.0 首次提交 5/100；v0.2.0 修复装载与运行链后 63.67/100；v0.3.0 补内容规划、迁移保真与契约，已交 attempt 165908；v0.4.0 补隐藏输入鲁棒性，见第四、五节）
+**版本**：v0.5.0（v0.1.0 首次提交 5/100；v0.2.0 修复装载与运行链后 63.67/100；v0.3.0 补内容规划、迁移保真与契约，attempt 165908；v0.4.0 补隐藏输入鲁棒性，attempt 165915；v0.5.0 补论文表格、claim 去重与表格视觉，见第四、五节）
 **公开链接**：见同目录 `GITHUB_URL.txt`
 
 ---
@@ -98,32 +98,33 @@ python3 scripts/preflight.py --dir . --expect-skill academic-deck-adapter
 
 v0.3.0 重跑 arXiv 1706.03762v7（*Attention Is All You Need*，15 页）：9 页成稿，claim-first 标题（如 “We propose a new simple network architecture, the Transformer…”），标题/作者正确识别（不再把页眉的 NIPS 会议行当标题），图 2 从 PDF 内嵌栅格取用（382 dpi，比例偏差 0.000），20 条页级锚点，引文逐字命中率 1.0，18/18 个数字可追溯，`claim_like_rate` 1.0，LibreOffice 导出 9/9 页、逐页文本召回最低 0.95、无字体替换、无墨迹越界。
 
-### 3. 回归套件（`scripts/selftest.py`，18 个场景全 PASS）
+### 3. 回归套件（`scripts/selftest.py`，19 个场景全 PASS）
 
 | 场景 | 页数 | 正文最小字号 | 引文逐字率 | 数字可追溯 | 导出核对 |
 |-|-|-|-|-|-|
-| build（论文+模板） | 9 | 20 pt | 1.0 | 28/28 | ok，召回 0.963 |
+| build（论文+模板） | 10 | 20 pt | 1.0 | 19/19 | ok，召回 0.955 |
 | migrate（旧稿+模板） | 5 | 20 pt | 1.0 | 3/3 | ok，召回 1.000 |
 | reflow（单文件自助迁移） | 5 | 20 pt | 1.0 | 3/3 | ok，召回 1.000 |
-| no-template（无模板，自动生成） | 9 | 20 pt | 1.0 | 28/28 | ok，召回 0.963 |
+| no-template（无模板，自动生成） | 10 | 20 pt | 1.0 | 19/19 | ok，召回 0.955 |
 | cjk-edge（中文、超长标题、长条目） | 9 | 17 pt | 1.0 | 26/26 | ok，召回 1.000 |
-| deep-contract（嵌套契约） | 9 | 20 pt | 1.0 | 28/28 | 未渲染（--no-render） |
+| deep-contract（嵌套契约） | 10 | 20 pt | 1.0 | 19/19 | 未渲染（--no-render） |
 | ambiguous（两个无角色名 pptx，status=partial） | 5 | 20 pt | 1.0 | 3/3 | 未渲染 |
 | empty-input（无论文无旧稿） | 0 | — | — | — | `failed` + `next_action` |
-| cli-cwd（无关目录启动入口） | 9 | 20 pt | 1.0 | 28/28 | 未渲染 |
+| cli-cwd（无关目录启动入口） | 10 | 20 pt | 1.0 | 19/19 | 未渲染 |
 | migrate-fidelity（文本框/2 表/2 图/图表/两段标题） | 8 | 20 pt | 1.0 | 4/4 | ok，召回 1.000 |
 | claim-plan（Agent 手写 claim-first 计划 + `--strict`） | 5 | 20 pt | 1.0 | 16/16 | 未渲染 |
 | strict-block（伪造引文 + `--strict`，基线不被覆盖） | 0 | — | — | — | `blocked`，`result.json` 哈希不变 |
-| contract-doc（execution-contract/interface-example 扫描） | 9 | 20 pt | 1.0 | 28/28 | 未渲染 |
+| contract-doc（execution-contract/interface-example 扫描） | 10 | 20 pt | 1.0 | 19/19 | 未渲染 |
 | docx-paper（仅标准库生成的 DOCX） | 7 | 20 pt | 1.0 | 11/11 | 未渲染；另断言 stdlib DOCX 回退能读出正文、标题正确 |
-| template-4x3（4:3 模板） | 9 | 20 pt | 1.0 | 28/28 | 未渲染；断言语义尺寸与页面全部使用给定模板 layout |
-| minimal-template（仅 2 个 layout） | 9 | 20 pt | 1.0 | 28/28 | 未渲染；断言只使用 Title Slide / Title and Content |
+| template-4x3（4:3 模板） | 10 | 20 pt | 1.0 | 19/19 | 未渲染；断言语义尺寸与页面全部使用给定模板 layout |
+| minimal-template（仅 2 个 layout） | 10 | 20 pt | 1.0 | 19/19 | 未渲染；断言只使用 Title Slide / Title and Content |
 | textbox-deck（旧稿全部由文本框组成） | 5 | 20 pt | 1.0 | 7/7 | 未渲染；断言标题从文本框派生、内容召回 1.0 |
 | scanned-pdf（无文本层 PDF） | 0 | — | — | — | 未渲染；断言进入 OCR 路径；本机无 tesseract，结果诚实 `failed` + `next_action` |
+| paper-table（Markdown 论文表格） | 10 | 20 pt | 1.0 | 19/19 | 未渲染；断言表格页 header/rows 来自论文、内容 claim 两两不同 |
 
 另外断言：每页都用模板 layout、无继承违规、标题几何一致、无拉伸图、每页有讲稿、锚点数 ≥ 页数、契约字段全部回显且列出 unmapped、`contract_report.json` / `input_manifest` / `plan_provenance` / `run_context` / `digest.json` / `SUMMARY.md` / `quality_summary.json` / `evidence_summary.json` / `speaker_notes.md` 齐备；迁移类还断言内容召回 ≥ 0.9 且 `dropped_objects` 为空；build 类断言 `claim_like_rate` ≥ 0.5。`migrate-fidelity` 证明两段标题合并、非占位符文本框入 bullet、两张表与两张图都保留、原生图表被栅格化/显式说明；`claim-plan` 证明 Agent 手写 claim 标题通过 `--strict`；`strict-block` 证明伪造引文/数字会被 `--strict` 拦住且基线 `result.json` 不被覆盖；`contract-doc` 证明文档字段被发现、映射并记录来源。
 
-注：v0.4 的 18 个场景在本机完整报告中全部 PASS；`scanned-pdf` 因本机没有 tesseract 走的是“诚实失败”分支，官方运行时若有 tesseract 会走 OCR 分支（两条分支都有断言）。
+注：v0.5 的 19 个场景在本机完整报告中全部 PASS；`scanned-pdf` 因本机没有 tesseract 走的是“诚实失败”分支，官方运行时若有 tesseract 会走 OCR 分支（两条分支都有断言）。
 
 ### 4. 效率与可复现
 
@@ -135,7 +136,7 @@ v0.3.0 重跑 arXiv 1706.03762v7（*Attention Is All You Need*，15 页）：9 �
 
 本题的正式对照（白板）由平台生成，参赛者不得自造。本作品能做的是**把对照所需的两侧测量都自动化**：同一套脚本既定旧稿缺陷、又定新稿指标，因此任何第三方用同一案例、同一模板、同一导出环境重跑，都能得到可比较的数字。
 
-## 四、提交历史与复盘（v0.1.0 → v0.2.0 → v0.3.0 → v0.4.0）
+## 四、提交历史与复盘（v0.1.0 → v0.2.0 → v0.3.0 → v0.4.0 → v0.5.0）
 
 - **attempt 161868（2026-12-14）：5 / 100**。官方评语："did not find a complete, genuinely-derived solution"。
 - **attempt 164277（2026-12-15）：63.67 / 100**。官方评语："Received and graded in full. Solid — refine for a more complete and rigorous solution." 装载与运行链已打通，剩余差距按第二轮外部评审与源码复核指向内容规划质量与迁移保真。
@@ -164,6 +165,13 @@ v0.3.0 重跑 arXiv 1706.03762v7（*Attention Is All You Need*，15 页）：9 �
 4. **纯文本框旧稿**：没有标题占位符的页面从第一条正文/文本框派生标题（并去掉该行避免重复、标题页副标题不再重复标题）；迁移召回对复用的标题去重；新增 `textbox-deck` 场景，内容召回 1.0、无对象丢失。
 5. **门禁**：`--strict` 已在 v0.3 阻断任何未验证引文/数字/未知图号；v0.4 回归扩到 18 个场景，全部通过；另手工验证了 4:3、最小 layout、DOCX、纯文本框、扫描 PDF、损坏模板回退与 `--strict` 基线保护。
 
+### v0.5.0 的针对性修复（内容丰度与视觉一致性）
+
+1. **论文表格**：`ingest.parse_pipe_tables` 解析 Markdown / DOCX 的竖线表格；表格行不再混入正文证据段落；`paper.tables` 把解析出的行列挂到 `Table N` 图题登记上；build 模式会把第一张有数据的表生成表格页，表头/行列逐字来自论文，表题进入证据记录。新增 `paper-table` 场景（10 页，19/19 数字可追溯）。
+2. **claim 去重**：确定性规划与补页阶段拒绝与已有页面相同或前缀/包含近似（`_similar_title`）的标题，避免相邻页重复同一主张；
+3. **表格视觉**：表格页使用模板主题 `accent1` 作表头底色、白色加粗表头与隔行浅色底纹，并记录在 `table.style`；生成型 fallback 模板写入 `accent1`–`accent4` 学术配色，使表格/主题色一致；
+4. **回归**：`selftest.py` 扩到 19 个场景；`paper-table` 断言表格页 header/rows 来自论文、内容 claim 两两不同。
+
 ## 五、交付内容
 
 ```
@@ -175,7 +183,7 @@ references/                   7 篇说明：契约、版式引擎、图表、证
 examples/                     合成案例 + claim-first 示例计划 + 示例输出（result/quality/evidence/
                               contract/digest/SUMMARY/speaker notes；二进制不入库）
 SUBMISSION.md                 本文件
-CHANGELOG.md                  v0.1.0 → v0.2.0 → v0.3.0 → v0.4.0 变更记录
+CHANGELOG.md                  v0.1.0 → v0.2.0 → v0.3.0 → v0.4.0 → v0.5.0 变更记录
 LICENSE                       MIT
 GITHUB_URL.txt                公开链接
 ```
