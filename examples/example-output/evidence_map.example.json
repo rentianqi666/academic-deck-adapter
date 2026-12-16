@@ -34,9 +34,9 @@
    "slide_id": "s02",
    "source_slide": null,
    "role": "section",
-   "title": "Research question",
+   "title": "Can two samples plus one flight be accurate enough?",
    "layout": "Title and Content",
-   "claim": "Research question Can a two-sample calibration plus one drone flight be accurate enough for irrigation scheduling on small plots?",
+   "claim": "Can two samples plus one flight be accurate enough? Can a two-sample calibration plus one drone flight be accurate enough for irrigation scheduling on small plots?",
    "sources": [
     {
      "kind": "quote",
@@ -49,7 +49,9 @@
    ],
    "figure": null,
    "speaker_notes": "Page 2: the question is deliberately narrow - small plots, one farm, one season.",
-   "deviations": []
+   "deviations": [
+    "title-stepped:0.88"
+   ]
   }
  ],
  "_example": {
