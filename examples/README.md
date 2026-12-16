@@ -10,11 +10,16 @@ committed.
 |-|-|
 | `example-case/paper.md` | invented research note (invented numbers, labelled as synthetic) |
 | `example-case/case.json` | the case file the skill reads: paper, brief, output contract |
-| `example-case/plan.example.json` | a hand-authored 7-page plan showing the plan schema |
+| `example-case/plan.example.json` | a hand-authored 7-page claim-first plan (shows `claim` / `claim_support`) |
 | `example-output/result.example.json` | `result.json` produced by this case, paths scrubbed to `<run>` |
 | `example-output/evidence_map.example.json` | first two pages of the page→source map |
 | `example-output/render_report.example.json` | first two pages of the export check |
 | `example-output/contract_report.example.json` | every contract field, its mapping, and the unmapped list |
+| `example-output/quality_summary.example.json` | flat quality metrics (claims, fit, evidence, render, contract) |
+| `example-output/evidence_summary.example.json` | per-page claim/source summary (first three pages) |
+| `example-output/digest.example.json` | trimmed evidence digest (12 evidence rows, 10 numbers) |
+| `example-output/SUMMARY.example.md` | one-page human-readable summary of the run |
+| `example-output/speaker_notes.example.md` | speaker notes for every page |
 | `example-output/deviations.example.md` | the per-page deviation table |
 
 ## Reproduce
@@ -23,7 +28,7 @@ committed.
 python3 scripts/run_case.py \
   --case examples/example-case/case.json \
   --work /tmp/example/work --out /tmp/example/out \
-  --plan examples/example-case/plan.example.json
+  --plan examples/example-case/plan.example.json --strict
 ```
 
 Expected on a machine with LibreOffice and poppler:
@@ -35,6 +40,8 @@ quality.evidence.numbers_checked.rate: 1.0
 quality.inheritance.inheritance_violations: []
 quality.fit.pages_missing_notes: 0
 quality.rendering.text_recall_min: ~0.95
+quality_summary.claim_like_rate: 1.0    # every content page has a claim title
+quality_summary.contract_mapped: 6/6
 ```
 
 The example run has no template, so the engine generates a 16:9 master/layout
