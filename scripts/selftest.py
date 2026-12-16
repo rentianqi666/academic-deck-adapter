@@ -710,7 +710,7 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
     allow_unmapped = False
 
     if mode in ("build", "migrate", "migrate-fidelity", "claim-plan", "contract-doc",
-                "strict-block", "textbox-deck"):
+                "strict-block", "textbox-deck", "paper-table"):
         template = make_demo_template(os.path.join(folder, "template.pptx"), log)
         template = template["path"]
     if mode == "migrate":
@@ -792,6 +792,8 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
         render = False
     if mode == "textbox-deck":
         deck = make_textbox_deck(os.path.join(folder, "starting_deck.pptx"), template)
+        render = False
+    if mode == "paper-table":
         render = False
     if mode == "scanned-pdf":
         template = make_demo_template(os.path.join(folder, "template.pptx"), log)["path"]
@@ -1040,6 +1042,32 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
                 "pages": (result.get("deck") or {}).get("slides") or 0,
                 "status": result.get("status")}
 
+    if mode == "paper-table":
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        result = run_case.run(case_path, work, out, strict=False, render=render)
+        verification = verify_scenario(name, out, work, "build")
+        rows = verification["rows"]
+        plan_out = C.read_json(os.path.join(out, "plan.json"), {}) or {}
+        slides = plan_out.get("slides") or []
+        table_specs = [spec for spec in slides if spec.get("table")]
+        _record(rows, "a paper table becomes a table page",
+                bool(table_specs), len(table_specs))
+        if table_specs:
+            table = table_specs[0]["table"]
+            _record(rows, "table header and rows come from the paper",
+                    "plot" in [str(cell).lower() for cell in table.get("header") or []]
+                    and len(table.get("rows") or []) >= 3,
+                    (table.get("header"), len(table.get("rows") or [])))
+        titles = [C.compact(spec.get("title") or "") for spec in slides
+                  if spec.get("role") != "title"]
+        _record(rows, "content claims are pairwise distinct",
+                len(titles) == len(set(titles)), titles)
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        verification["result_errors"] = result.get("errors")
+        return verification
+
     case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
                            contract=contract)
     result = run_case.run(case_path, work, out, strict=False, render=render)
@@ -1098,7 +1126,8 @@ def main(argv=None) -> int:
                         help="build|migrate|reflow|no-template|cjk-edge|deep-contract|"
                              "ambiguous|empty-input|cli-cwd|migrate-fidelity|"
                              "claim-plan|strict-block|contract-doc|docx-paper|"
-                             "template-4x3|minimal-template|textbox-deck|scanned-pdf")
+                             "template-4x3|minimal-template|textbox-deck|scanned-pdf|"
+                             "paper-table")
     parser.add_argument("--out", default=None, help="where to write the report")
     parser.add_argument("--base", default=None,
                         help="scratch root (default: a temp directory; pass a workspace path "
@@ -1115,7 +1144,7 @@ def main(argv=None) -> int:
                  "deep-contract", "ambiguous", "empty-input", "cli-cwd",
                  "migrate-fidelity", "claim-plan", "strict-block", "contract-doc",
                  "docx-paper", "template-4x3", "minimal-template", "textbox-deck",
-                 "scanned-pdf"]
+                 "scanned-pdf", "paper-table"]
     if args.only:
         scenarios = [args.only]
     reports = []
