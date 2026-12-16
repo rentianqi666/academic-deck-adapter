@@ -1,5 +1,67 @@
 # Changelog
 
+## v0.3.0 - 2026-12-16
+
+Attempt 2 (`164277`) scored 63.67/100: loading and the run chain now work. The
+second retrospective (two external reviews plus source review) pointed at content
+planning quality and migration fidelity. This release adds claim-first planning
+and content-safe migration; rendering, template inheritance and evidence gates
+are unchanged in behaviour.
+
+### Added
+
+- `scripts/digest.py` (also written by every `run_case` run): `digest.json` /
+  `digest.md` with bounded verbatim evidence sentences (page + section ids),
+  two-digit number registry, figure/table registry, template layout inventory,
+  brief, contract fields and a migrated-deck outline.
+- Claim-first deterministic planning: page titles are claim sentences derived
+  from the strongest supporting sentence; bullets are shortened complete clauses
+  whose evidence is the full verbatim source sentence; narrative order
+  question -> gap -> method -> result/figure -> discussion -> limitation ->
+  take-away; figure selection uses caption/section relevance as well as page
+  proximity; `duration_min` can supply a page budget when `slide_count` is absent.
+- Plan schema fields `claim` and `claim_support` (quotes verified by the same
+  verbatim/number/figure gates); `lint_report.stats.claims` reports
+  `claim_rate`, `claim_like_rate`, `bullets_avg` and flags generic titles,
+  over-long bullets and unsupported claims.
+- `quality_summary.json` + `result.quality_summary` (flat metrics),
+  `evidence_summary.json`, `SUMMARY.md`, `speaker_notes.md`, and
+  `result.contract_tree` (nested contract echo).
+- Contract discovery for `/input` documents named like `execution-contract`,
+  `schema`, `interface-example`, `deliverables`, `output`: fields are merged
+  with per-field provenance (`contract_report.field_sources`), source files are
+  listed under `contract_report.documents`, and extra field aliases
+  (`editable_pptx`, `exported_pdf`, `speaker_notes`, `render_status`,
+  `number_of_slides`, `sources`, ...) are mapped.
+- `selftest.py` grows to 13 scenarios: `migrate-fidelity` (non-placeholder text
+  boxes, two tables, two pictures, native chart, two-line title),
+  `claim-plan` (agent-authored plan accepted under `--strict`), `strict-block`
+  (a hallucinated plan is blocked and the baseline output stays untouched),
+  `contract-doc` (contract document discovery and doc-declared fields).
+
+### Fixed
+
+- Migration no longer drops non-placeholder text boxes: `extra_texts` on content
+  pages become bullets (deduped against body text and figure captions).
+- Migration keeps all tables, pictures and native charts: additional objects
+  become explicit continuation pages; native charts are rasterised from the
+  source deck (LibreOffice + poppler) or, if unavailable, kept as an explicit
+  caption card. Chart handling is recorded as `raster` / `caption-card`.
+- A title placeholder with several paragraphs now keeps every line.
+- A chart-only source slide keeps its chart on the same page instead of leaving
+  an empty title page.
+- Markdown papers with a leading blockquote disclaimer now use the first real
+  `#` heading as title and an explicit `Authors:` line when present.
+- Migration completeness now counts pictures/tables/charts and reports
+  `dropped_objects`; status becomes `partial` when any object is dropped or a
+  stage error was recorded.
+- Figure/table/chart evidence records are no longer treated as failed verbatim
+  quotes (they are marked `structural`).
+- `--strict` now blocks on any unverified quote, untraceable number, unknown
+  figure reference, or migrated content loss. A failed strict run exits non-zero
+  and leaves the existing `/app/output` baseline unchanged instead of
+  overwriting it with an unverified plan.
+
 ## v0.2.0 - 2026-12-15
 
 Attempt 1 (`161868`) scored 5/100. The retrospective found a blocking packaging
