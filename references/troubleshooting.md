@@ -133,7 +133,10 @@ then say so, which the result already does.
 paraphrased, generated, or the PDF's text layer is broken (scanned document).
 
 **Action** check `lint_report.warnings` for the page and quote. For a scanned PDF,
-OCR the document first; the engine will not invent text to fill the gap.
+OCR the document first; the engine will not invent text to fill the gap. Since
+v0.4.0, if the PDF has under 80 characters of text and `pdftoppm` + `tesseract`
+are installed, up to 12 pages are OCR'd automatically (page source
+`ocr:tesseract`, `paper.ocr_used: true`).
 
 ## A page split into a continuation page
 
@@ -159,3 +162,43 @@ Each entry has `stage`, `error` and a 2 KB `traceback`. Stages are independent:
 `ingest` failing means the plan comes from defaults; `build` failing means no deck
 (`status: failed`); `render` failing only degrades verification. Fix the earliest
 failing stage first.
+
+## A scanned PDF ends `status: failed`
+
+**Cause** the PDF has no text layer and the OCR fallback could not run.
+`run_log.jsonl` contains `paper.ocr.unavailable` with `pdftoppm`/`tesseract`
+availability, or `paper.ocr` with zero usable pages.
+
+**Action** install poppler and tesseract and re-run, or supply a text-based copy.
+The failure is honest: no deck is invented from empty text. If OCR did run, check
+`result.uncertainty` and re-verify every number against the original PDF — OCR
+can misread symbols.
+
+## A DOCX is not read
+
+**Cause** `python-docx` is optional. The reader first tries it, then falls back to
+`zipfile` + `ElementTree` on `word/document.xml` (paragraphs and tables).
+
+**Action** check `run_log.jsonl` for `paper.text` engine (`python-docx` or
+`zipfile+ElementTree`) and `paper.docx.stdlib_error`. A DOCX that is really a PDF
+or an empty archive still has no text and should be treated as unreadable.
+
+## A source slide had no title placeholder
+
+**Cause** text-box-only decks have no `title` placeholder. The planner derives a
+title from the first body line or text box, removes that line from the bullets,
+and records `title_source: derived-from-textbox` / `derived-from-body` in
+`plan.json`.
+
+**Action** none unless the derived title is weak; edit that page's `claim`/`title`
+in `plan.json` and rebuild.
+
+## A 4:3 or minimal-layout template
+
+**Cause** the engine reads slide size and layout geometry from the supplied
+template, so 4:3 and templates exposing only Title Slide + Title and Content are
+supported.
+
+**Action** if a layout is missing, the engine falls back to the available content
+layout or free shapes at the template's safe area; check `layout_audit.json` for
+`fallback_shapes` and `deviations.md` for the per-page decision.
