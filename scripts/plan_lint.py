@@ -23,6 +23,7 @@ import os
 import re
 
 import common as C
+import autoplan
 
 ALLOWED_ROLES = {"title", "section", "content", "two", "picture"}
 NUMBER_TOKEN_RE = re.compile(
@@ -78,6 +79,26 @@ def normalize_plan(plan: dict, bundle: dict, report: dict) -> dict:
                                       "chars": len(title)})
             title = C.clip(title, 120)
         spec["title"] = title
+        claim = spec.get("claim")
+        if isinstance(claim, list):
+            claim = " ".join(str(item) for item in claim)
+        claim = C.clean(str(claim)) if claim is not None else ""
+        if len(claim) > 110:
+            report["repairs"].append({"slide": spec["id"], "action": "claim-clipped",
+                                      "chars": len(claim)})
+            claim = C.clip(claim, 110)
+        spec["claim"] = claim
+        support = spec.get("claim_support")
+        support_quotes = []
+        if isinstance(support, dict):
+            for key in ("quotes", "evidence", "sources"):
+                support_quotes.extend([item for item in _as_list(support.get(key))
+                                       if isinstance(item, dict)])
+        elif isinstance(support, list):
+            support_quotes = [item for item in support if isinstance(item, dict)]
+            spec["claim_support"] = {"status": "list", "quotes": support_quotes}
+        elif support is not None:
+            spec["claim_support"] = {"status": str(support)}
 
         bullets = []
         for bullet in _as_list(spec.get("bullets")):
@@ -156,13 +177,29 @@ def normalize_plan(plan: dict, bundle: dict, report: dict) -> dict:
             spec.pop("table", None)
 
         evidence = []
+        seen_keys = set()
+
+        def _ev_key(item: dict) -> tuple:
+            return (str(item.get("kind") or "quote"),
+                    item.get("page"), item.get("section"), item.get("ref"),
+                    C.compact(str(item.get("quote") or ""))[:200])
+
+        def _add_evidence(item) -> None:
+            if not isinstance(item, dict):
+                return
+            key = _ev_key(item)
+            if key in seen_keys:
+                return
+            seen_keys.add(key)
+            evidence.append(item)
+
         for item in _as_list(spec.get("evidence")):
-            if isinstance(item, dict):
-                evidence.append(item)
+            _add_evidence(item)
         for bullet in bullets:
             for item in bullet.get("evidence"):
-                if item not in evidence:
-                    evidence.append(item)
+                _add_evidence(item)
+        for item in support_quotes:
+            _add_evidence(item)
         spec["evidence"] = evidence
 
         notes = spec.get("notes") or ""
@@ -179,13 +216,24 @@ def verify_quotes(plan: dict, bundle: dict, report: dict) -> dict:
     paper = bundle.get("paper") or {}
     deck = bundle.get("source_deck") or {}
     paper_pages = [(page["n"], C.compact(page["text"])) for page in paper.get("pages") or []]
-    deck_text = " ".join(
-        (row.get("title") or "") + " " +
-        " ".join(para.get("text") or "" for box in row.get("body") or []
-                 for para in box.get("paragraphs") or [])
-        for row in deck.get("slides") or [])
+    def _row_text(row: dict) -> str:
+        parts = [row.get("title") or "", row.get("notes") or ""]
+        for box in row.get("body") or []:
+            parts.extend(para.get("text") or "" for para in box.get("paragraphs") or [])
+        for box in row.get("extra_texts") or []:
+            parts.extend(para.get("text") or "" for para in box.get("paragraphs") or [])
+        for picture in row.get("pictures") or []:
+            parts.append(picture.get("caption") or "")
+        for table in row.get("tables") or []:
+            for cells in table.get("rows") or []:
+                parts.extend(str(cell) for cell in cells or [])
+        for chart in row.get("chart_objects") or []:
+            parts.append(chart.get("title") or "")
+        return " ".join(part for part in parts if part)
+
+    deck_text = " ".join(_row_text(row) for row in deck.get("slides") or [])
     deck_compact = C.compact(deck_text)
-    verified = repaired = unverified = deck_only = 0
+    verified = repaired = unverified = deck_only = structural = 0
     for spec in plan.get("slides") or []:
         for item in spec.get("evidence") or []:
             quote = C.normalize(str(item.get("quote") or ""))
@@ -221,18 +269,26 @@ def verify_quotes(plan: dict, bundle: dict, report: dict) -> dict:
                 item["page"] = item.get("page") or None
                 deck_only += 1
                 continue
+            if (item.get("kind") or "quote") != "quote":
+                # figure/table/chart records describe a migrated object; they are
+                # not quotations, so a self-referential record is not a failed quote
+                item["verification"] = "structural"
+                structural += 1
+                continue
             item["verification"] = "unverified"
             unverified += 1
             report["warnings"].append({
                 "slide": spec["id"], "code": "quote-unverified",
                 "detail": C.clip(quote, 90)})
-    total = max(1, verified + unverified + deck_only)
-    return {"anchors": verified + unverified + sum(
-                1 for spec in plan.get("slides") or [] for item in spec.get("evidence") or []
-                if item.get("verification") == "too-short"),
+    total = max(1, verified + unverified + deck_only + structural)
+    too_short = sum(1 for spec in plan.get("slides") or []
+                    for item in spec.get("evidence") or []
+                    if item.get("verification") == "too-short")
+    return {"anchors": verified + unverified + deck_only + structural + too_short,
             "verified": verified, "deck_only": deck_only, "unverified": unverified,
+            "structural": structural,
             "page_repaired": repaired,
-            "verbatim_rate": round((verified + deck_only) / float(total), 4),
+            "verbatim_rate": round((verified + deck_only + structural) / float(total), 4),
             "paper_verbatim_rate": round(verified / float(total), 4)}
 
 
@@ -277,10 +333,22 @@ def verify_numbers(plan: dict, bundle: dict, report: dict) -> dict:
     sources = C.compact(paper.get("full_text") or "")
     deck = bundle.get("source_deck") or {}
     if deck.get("slides"):
-        sources += C.compact(" ".join(
-            " ".join(para.get("text") or "" for box in row.get("body") or []
-                     for para in box.get("paragraphs") or [])
-            for row in deck.get("slides") or []))
+        deck_parts = []
+        for row in deck.get("slides") or []:
+            deck_parts.append(row.get("title") or "")
+            deck_parts.append(row.get("notes") or "")
+            for box in row.get("body") or []:
+                deck_parts.extend(para.get("text") or "" for para in box.get("paragraphs") or [])
+            for box in row.get("extra_texts") or []:
+                deck_parts.extend(para.get("text") or "" for para in box.get("paragraphs") or [])
+            for picture in row.get("pictures") or []:
+                deck_parts.append(picture.get("caption") or "")
+            for table in row.get("tables") or []:
+                for cells in table.get("rows") or []:
+                    deck_parts.extend(str(cell) for cell in cells or [])
+            for chart in row.get("chart_objects") or []:
+                deck_parts.append(chart.get("title") or "")
+        sources += C.compact(" ".join(part for part in deck_parts if part))
     total = traceable = 0
     untraceable = []
     for spec in plan.get("slides") or []:
@@ -313,36 +381,94 @@ def verify_completeness(plan: dict, bundle: dict, report: dict) -> dict:
     rows = deck.get("slides") or []
     if not rows:
         return {"applicable": False}
-    plan_by_source = {}
+    plan_by_source: dict = {}
     for spec in plan.get("slides") or []:
         source = spec.get("source_slide")
         if source:
-            plan_by_source[int(source)] = spec
+            plan_by_source.setdefault(int(source), []).append(spec)
+
+    def row_tokens(row: dict) -> list:
+        parts = [row.get("title") or "", row.get("notes") or ""]
+        for box in row.get("body") or []:
+            parts.extend(p.get("text") or "" for p in box.get("paragraphs") or [])
+        for box in row.get("extra_texts") or []:
+            parts.extend(p.get("text") or "" for p in box.get("paragraphs") or [])
+        for picture in row.get("pictures") or []:
+            parts.append(picture.get("caption") or "")
+        for table in row.get("tables") or []:
+            for cells in table.get("rows") or []:
+                parts.extend(str(cell) for cell in cells or [])
+        for chart in row.get("chart_objects") or []:
+            parts.append(chart.get("title") or "")
+        return C.tokens(" ".join(part for part in parts if part))
+
+    def spec_tokens(specs: list) -> list:
+        parts = []
+        for spec in specs:
+            parts.extend([spec.get("title") or "", spec.get("subtitle") or "",
+                          spec.get("notes") or ""])
+            parts.extend(b.get("text") or "" for b in spec.get("bullets") or [])
+            parts.extend(b.get("text") or "" for column in spec.get("columns") or []
+                         for b in column.get("bullets") or [])
+            for figure in [spec.get("figure")] + (spec.get("figures") or []):
+                if figure:
+                    parts.append(figure.get("caption") or "")
+            table = spec.get("table")
+            if table:
+                parts.extend(str(cell) for cells in [table.get("header") or []] +
+                             (table.get("rows") or []) for cell in cells or [])
+        return C.tokens(" ".join(part for part in parts if part))
+
     dropped, total, hit = [], 0, 0
+    object_counts = {"pictures": {"source": 0, "plan": 0},
+                     "tables": {"source": 0, "plan": 0},
+                     "charts": {"source": 0, "plan": 0}}
+    dropped_objects = []
     for row in rows:
-        source_tokens = C.tokens(" ".join(
-            [row.get("title") or ""] + [p.get("text") or "" for box in row.get("body") or []
-                                        for p in box.get("paragraphs") or []]))
+        source_tokens = row_tokens(row)
+        specs = plan_by_source.get(int(row["index"]), [])
+        source_objects = {
+            "pictures": len(row.get("pictures") or []),
+            "tables": len(row.get("tables") or []),
+            "charts": int(row.get("charts") or 0),
+        }
+        plan_objects = {
+            "pictures": sum(1 for spec in specs
+                            if (spec.get("figure") or {}).get("source") in (
+                                "starting-deck", "paper")),
+            "tables": sum(1 for spec in specs if spec.get("table")),
+            "charts": len({str(item.get("ref") or "")
+                           for spec in specs for item in spec.get("evidence") or []
+                           if item.get("kind") == "chart"} - {""}),
+        }
+        for key in object_counts:
+            object_counts[key]["source"] += source_objects[key]
+            object_counts[key]["plan"] += plan_objects[key]
+            if plan_objects[key] < source_objects[key]:
+                dropped_objects.append({"slide": row["index"], "object": key,
+                                        "source": source_objects[key],
+                                        "plan": plan_objects[key]})
         if not source_tokens:
             continue
-        spec = plan_by_source.get(int(row["index"]))
-        if spec is None:
+        if not specs:
             dropped.append({"slide": row["index"], "reason": "slide-not-mapped"})
             total += len(source_tokens)
             continue
-        covered = C.tokens(" ".join([spec.get("title") or ""] +
-                                    [b["text"] for b in spec.get("bullets") or []]))
+        covered = spec_tokens(specs)
         missing = C.token_recall(source_tokens, covered)
         total += len(source_tokens)
         hit += int(len(source_tokens) * missing)
         if missing < 0.95:
             dropped.append({"slide": row["index"], "recall": round(missing, 3),
-                            "target": spec.get("id")})
+                            "targets": [spec.get("id") for spec in specs]})
     recall = round(hit / float(total), 4) if total else 1.0
     if dropped:
         report["warnings"].append({"code": "content-recall", "detail": dropped[:8]})
+    if dropped_objects:
+        report["warnings"].append({"code": "object-drop", "detail": dropped_objects[:8]})
     return {"applicable": True, "slides": len(rows), "mapped": len(plan_by_source),
-            "recall": recall, "dropped": dropped}
+            "recall": recall, "dropped": dropped,
+            "object_counts": object_counts, "dropped_objects": dropped_objects}
 
 
 def verify_coverage(plan: dict, bundle: dict, report: dict) -> dict:
@@ -368,6 +494,43 @@ def verify_coverage(plan: dict, bundle: dict, report: dict) -> dict:
     return {"roles": roles, "has_title": has_title, "has_content": has_content,
             "has_figure": has_figure, "has_table": has_table, "has_closing": has_closing,
             "missing": missing}
+
+
+def analyze_claims(plan: dict, report: dict) -> dict:
+    """Claim-first quality signals: one claim per page, short bullets, support flags."""
+    content = [spec for spec in plan.get("slides") or [] if spec.get("role") != "title"]
+    claims = [spec for spec in content if (spec.get("claim") or "").strip()]
+    non_generic = [spec for spec in claims if not autoplan.is_generic_title(spec["claim"])]
+    flagged = []
+    for spec in content:
+        if not (spec.get("claim") or "").strip():
+            report["warnings"].append({"slide": spec["id"], "code": "claim-missing"})
+        elif autoplan.is_generic_title(spec["claim"]):
+            report["warnings"].append({"slide": spec["id"], "code": "claim-generic",
+                                       "detail": spec["claim"]})
+        bullets = spec.get("bullets") or []
+        if len(bullets) > 5:
+            report["warnings"].append({"slide": spec["id"], "code": "bullets-too-many",
+                                       "count": len(bullets)})
+        for bullet in bullets:
+            if len(bullet.get("text") or "") > 220:
+                report["warnings"].append({"slide": spec["id"], "code": "bullet-too-long",
+                                           "chars": len(bullet["text"] or "")})
+        support = spec.get("claim_support")
+        if isinstance(support, dict) and str(support.get("status") or "").lower() in (
+                "unsupported", "needs_review"):
+            flagged.append(spec["id"])
+            report["warnings"].append({"slide": spec["id"],
+                                       "code": "claim-support-unsupported",
+                                       "status": support.get("status")})
+    counts = [len(spec.get("bullets") or []) for spec in content]
+    total = max(1, len(content))
+    return {"content_slides": len(content), "claims": len(claims),
+            "claim_rate": round(len(claims) / float(total), 4),
+            "non_generic": len(non_generic),
+            "claim_like_rate": round(len(non_generic) / float(total), 4),
+            "bullets_avg": round(sum(counts) / float(total), 2) if counts else 0.0,
+            "support_flagged": flagged}
 
 
 def lint_plan(plan: dict, bundle: dict, strict: bool = False) -> dict:
@@ -415,13 +578,21 @@ def lint_plan(plan: dict, bundle: dict, strict: bool = False) -> dict:
     numbers = verify_numbers(plan, bundle, report)
     completeness = verify_completeness(plan, bundle, report)
     coverage = verify_coverage(plan, bundle, report)
+    claim_stats = analyze_claims(plan, report)
 
     if quotes["unverified"] > 0:
         report["warnings"].append({"code": "quotes-unverified", "count": quotes["unverified"],
                                    "verbatim_rate": quotes["verbatim_rate"]})
-    if strict and quotes["unverified"] and quotes["verbatim_rate"] < 0.6:
-        report["errors"].append({"code": "quotes-below-threshold",
+    if strict and quotes["unverified"]:
+        report["errors"].append({"code": "quotes-unverified-strict",
+                                 "count": quotes["unverified"],
                                  "verbatim_rate": quotes["verbatim_rate"]})
+    if strict and numbers.get("untraceable"):
+        report["errors"].append({"code": "numbers-untraceable-strict",
+                                 "count": len(numbers["untraceable"])})
+    if strict and figures.get("unknown"):
+        report["errors"].append({"code": "figure-ref-unknown-strict",
+                                 "count": figures["unknown"]})
     if strict and completeness.get("applicable") and completeness.get("recall", 1.0) < 0.9:
         report["errors"].append({"code": "content-loss", "recall": completeness["recall"]})
 
@@ -440,6 +611,7 @@ def lint_plan(plan: dict, bundle: dict, strict: bool = False) -> dict:
         "numbers": numbers,
         "completeness": completeness,
         "coverage": coverage,
+        "claims": claim_stats,
         "slide_count_target": target,
         "slide_count_deviation": deviation,
         "notes_missing": len(missing_notes),
