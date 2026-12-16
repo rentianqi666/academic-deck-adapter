@@ -632,11 +632,17 @@ def md_text(raw: str) -> str:
     text = re.sub(r"(?s)<!--.*?-->", " ", raw)
     text = re.sub(r"^\s*```.*?^\s*```\s*$", " ", text, flags=re.S | re.M)
     lines = []
+    seen_heading = False
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped:
             lines.append("")
             continue
+        if not seen_heading and stripped.startswith(">"):
+            # a leading blockquote is front-matter / a disclaimer, not body text
+            continue
+        if re.match(r"^#{1,6}\s", stripped):
+            seen_heading = True
         stripped = re.sub(r"^#{1,6}\s*", "", stripped)
         stripped = re.sub(r"^>\s*", "", stripped)
         stripped = re.sub(r"^[-*+]\s+", "- ", stripped)
@@ -650,9 +656,57 @@ def md_text(raw: str) -> str:
     return "\n".join(lines)
 
 
+def markdown_title_authors(raw: str) -> tuple:
+    """Prefer the first real '# ' heading and an explicit Authors line in Markdown."""
+    lines = []
+    in_fence = False
+    for line in (raw or "").splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        lines.append(line)
+    title, title_index = "", None
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(">"):
+            continue
+        match = re.match(r"^#\s+(.+)$", stripped)
+        if match:
+            title = re.sub(r"[*_`]", "", match.group(1)).strip()
+            title_index = index
+            break
+        if re.match(r"^#{2,6}\s", stripped) or stripped.lower() in ("abstract", "\u6458\u8981"):
+            break
+    if not title:
+        return "", ""
+    authors = ""
+    for line in lines[(title_index or 0) + 1:(title_index or 0) + 12]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(">") or re.match(r"^#{1,6}\s", stripped):
+            break
+        match = re.match(r"^(?:authors?|by)\s*[:\-\uFF1A]\s*(.+)$", stripped, re.IGNORECASE)
+        if match:
+            authors = re.sub(r"[*_`]", "", match.group(1)).strip()
+            break
+        if not authors and len(stripped) <= 160 and any(
+                sep in stripped for sep in (",", " and ", "\u00b7", "\u2014", "University",
+                                            "Institute", "Laboratory")):
+            authors = stripped
+            break
+    authors = C.clip(re.sub(r"[%s]" % MARKERS, "", authors), 160)
+    return title, authors
+
+
 def read_paper(path: str, log) -> dict:
     ext = os.path.splitext(path)[1].lower()
     pages = []
+    raw_md = ""
     if ext == ".pdf":
         pages = pdf_pages(path, log)
     elif ext == ".docx":
@@ -666,7 +720,8 @@ def read_paper(path: str, log) -> dict:
         text = _clean_page_text(html_text(C.read_text(path)))
         pages = [{"n": 1, "text": text, "source": "html"}]
     elif ext in (".md", ".markdown"):
-        text = _clean_page_text(md_text(C.read_text(path)))
+        raw_md = C.read_text(path)
+        text = _clean_page_text(md_text(raw_md))
         pages = [{"n": 1, "text": text, "source": "markdown"}]
     else:
         text = _clean_page_text(C.read_text(path))
@@ -690,6 +745,12 @@ def read_paper(path: str, log) -> dict:
     meta = pdf_metadata(path, log) if ext == ".pdf" else {}
     paper["metadata"] = meta
     paper["title"], paper["authors"] = guess_title(pages, meta)
+    if raw_md:
+        md_title, md_authors = markdown_title_authors(raw_md)
+        if md_title:
+            paper["title"] = C.clip(md_title, 180)
+        if md_authors:
+            paper["authors"] = md_authors
     log.add("paper.read", path=os.path.basename(path), kind=paper["kind"],
             pages=len(pages), chars=len(full), sections=len(paper["sections"]),
             figures=len(paper["figures"]), tables=len(paper["tables"]), lang=paper["lang"],
@@ -1023,6 +1084,144 @@ def find_contract(case: dict, flat: dict) -> dict:
     return {"fields": {}, "raw": None, "source": None, "shape": None}
 
 
+CONTRACT_DOC_EXTENSIONS = (".json", ".md", ".txt", ".yaml", ".yml")
+CONTRACT_DOC_NAME_RE = re.compile(
+    r"(contract|interface|execution|deliverable|schema|output)", re.IGNORECASE)
+CONTRACT_KNOWN_FIELDS = {
+    "status", "summary", "uncertainty", "limitations", "limitation", "deck", "pdf",
+    "title", "notes", "slides", "evidence", "render", "template", "fonts", "font",
+    "results", "artifacts", "sources", "case_id", "page_evidence", "figure_count",
+    "slide_count", "deck_path", "pdf_path", "render_status", "extraction", "coverage",
+    "files", "outputs", "deliverables", "method", "next_action", "changes", "run_id",
+    "task", "evidence_map", "render_report", "contract_report", "provenance", "mode",
+    "language", "theme", "exports", "figure_refs", "table_refs", "claim",
+}
+
+
+def _contract_name_ok(name: str) -> bool:
+    name = str(name or "").strip()
+    if not re.match(r"^[A-Za-z][A-Za-z0-9_\-]{1,59}$", name):
+        return False
+    low = name.lower()
+    return ("_" in name or "-" in name or low in CONTRACT_KNOWN_FIELDS
+            or bool(re.search(r"[a-z][A-Z]", name)))
+
+
+def _add_contract_name(out: dict, name: str) -> None:
+    if _contract_name_ok(name):
+        out.setdefault(name, None)
+
+
+def _fields_from_contract_json(data, name: str) -> dict:
+    low = (name or "").lower()
+    out: dict = {}
+    if isinstance(data, dict):
+        for key in ("output_contract", "outputContract", "contract", "output_fields",
+                    "deliverables", "outputs", "required_fields", "result_schema",
+                    "result", "schema"):
+            if key in data:
+                out.update(_collect_contract_fields(data[key], {}, 0))
+        if out:
+            return out
+    if "interface" in low or "example" in low:
+        return out
+    _collect_contract_fields(data, out, 0)
+    return out
+
+
+def _fields_from_contract_text(text: str, max_fields: int = 40) -> dict:
+    out: dict = {}
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        for match in re.finditer(r"`([A-Za-z_][A-Za-z0-9_\-]{1,59})`", line):
+            _add_contract_name(out, match.group(1))
+        match = re.match(r"^(?:[-*+\u2022]|\d+[.)])?\s*([A-Za-z_][A-Za-z0-9_\-]{1,59})\s*"
+                         r"[:\uFF1A]", line)
+        if match:
+            _add_contract_name(out, match.group(1))
+        if len(out) >= max_fields:
+            break
+    return out
+
+
+def _fields_from_task_md(text: str, max_fields: int = 20) -> dict:
+    out: dict = {}
+    keys = ("output_contract", "/app/output", "result.json", "deliverable", "output field",
+            "outputs", "\u4ea4\u4ed8", "\u5b57\u6bb5", "\u4ea7\u7269")
+    for line in (text or "").splitlines():
+        low = line.lower()
+        if not any(key in low for key in keys):
+            continue
+        for match in re.finditer(r"`([A-Za-z_][A-Za-z0-9_\-]{1,59})`", line):
+            _add_contract_name(out, match.group(1))
+        match = re.match(r"^(?:[-*+\u2022]|\d+[.)])?\s*`?"
+                         r"([A-Za-z_][A-Za-z0-9_\-]{1,59})`?\s*[:\uFF1A]", line)
+        if match:
+            _add_contract_name(out, match.group(1))
+        if len(out) >= max_fields:
+            break
+    return out
+
+
+def discover_contract_documents(found: dict, roots: list, task_md: dict, log) -> list:
+    """Read execution-contract / schema / interface resources dropped into /input."""
+    candidates: dict = {}
+
+    def consider(path: str, origin: str) -> None:
+        name = os.path.basename(path)
+        ext = os.path.splitext(name)[1].lower()
+        if ext not in CONTRACT_DOC_EXTENSIONS:
+            return
+        if not CONTRACT_DOC_NAME_RE.search(name):
+            return
+        candidates[os.path.abspath(path)] = {"path": os.path.abspath(path),
+                                             "name": name, "origin": origin}
+
+    for kind, items in (found or {}).items():
+        if kind in ("text", "other", "docx", "pdf"):
+            for item in items or []:
+                consider(item.get("path") or "", item.get("origin") or kind)
+    for root in roots or []:
+        try:
+            for name in os.listdir(root):
+                path = os.path.join(root, name)
+                if os.path.isfile(path):
+                    consider(path, "scan:%s" % os.path.basename(root))
+        except OSError:
+            continue
+    documents = []
+    for path, meta in sorted(candidates.items()):
+        name = meta["name"]
+        ext = os.path.splitext(name)[1].lower()
+        fields: dict = {}
+        try:
+            if ext == ".json":
+                fields = _fields_from_contract_json(C.read_json(path, default={}), name)
+            else:
+                fields = _fields_from_contract_text(C.read_text(path))
+        except Exception as exc:
+            log.add("contract.doc.error", name=name, error=str(exc)[:160])
+        documents.append({
+            "name": name, "path": path, "origin": meta["origin"],
+            "kind": ext.lstrip("."), "sha256": C.sha256_file(path),
+            "bytes": C.file_size(path), "fields": sorted(fields), "field_count": len(fields),
+        })
+    task_text = (task_md or {}).get("text") or ""
+    if task_text:
+        task_fields = _fields_from_task_md(task_text)
+        if task_fields:
+            documents.append({
+                "name": "task.md", "path": (task_md or {}).get("path"),
+                "origin": "task", "kind": "md",
+                "sha256": (task_md or {}).get("sha256"),
+                "bytes": (task_md or {}).get("chars"),
+                "fields": sorted(task_fields), "field_count": len(task_fields),
+            })
+    return documents
+
+
 def find_brief(case: dict, flat: dict) -> dict:
     brief = {}
     aliases = {
@@ -1126,6 +1325,25 @@ def build_bundle(case_path: str, work: str) -> dict:
         assets.extend(render_pdf_pages(paper["path"], os.path.join(fig_dir, "pages"), log))
 
     contract = find_contract(case, flat)
+    contract_docs = discover_contract_documents(found, roots, task_md, log)
+    case_fields = dict(contract.get("fields") or {})
+    field_sources = {name: contract.get("source") or "case.json" for name in case_fields}
+    added_fields = []
+    for document in contract_docs:
+        for field_name in document.get("fields") or []:
+            if field_name not in case_fields:
+                case_fields[field_name] = "from %s" % document["name"]
+                field_sources[field_name] = document["name"]
+                added_fields.append(field_name)
+    contract["fields"] = case_fields
+    contract["field_sources"] = field_sources
+    contract["documents"] = contract_docs
+    if not contract.get("source") and case_fields:
+        contract["source"] = "documents"
+    log.add("contract.documents", count=len(contract_docs),
+            docs=[{"name": d["name"], "origin": d["origin"], "fields": d["field_count"]}
+                  for d in contract_docs],
+            added_fields=added_fields[:30])
     brief = find_brief(case, flat)
     names = output_names(contract, brief)
 
