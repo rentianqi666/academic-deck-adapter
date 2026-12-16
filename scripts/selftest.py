@@ -262,6 +262,165 @@ def make_bad_deck(path: str, template: str, figure: str, rich: bool = False) -> 
     return path
 
 
+def make_43_template(path: str, log) -> str:
+    """The stock 4:3 template, with an accent colour."""
+    from pptx import Presentation
+    prs = Presentation()
+    _set_accent(prs, "1F6F8B")
+    prs.save(path)
+    log.add("selftest.template43", path=os.path.basename(path))
+    return path
+
+
+def make_minimal_template(path: str, log) -> str:
+    """A template with only Title Slide and Title and Content layouts."""
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+    prs = Presentation()
+    master = prs.slide_masters[0]
+    keep = {"Title Slide", "Title and Content"}
+    layout_list = master._element.find(qn("p:sldLayoutIdLst"))
+    for layout in list(master.slide_layouts):
+        if layout.name in keep:
+            continue
+        target = layout.part
+        for rid, rel in list(master.part.rels.items()):
+            if (getattr(rel, "reltype", "").endswith("/slideLayout")
+                    and getattr(rel, "target_part", None) is target):
+                for child in list(layout_list):
+                    if child.get(qn("r:id")) == rid:
+                        layout_list.remove(child)
+                master.part.drop_rel(rid)
+                break
+    _set_accent(prs, "1F6F8B")
+    prs.save(path)
+    log.add("selftest.minimal_template", path=os.path.basename(path))
+    return path
+
+
+def make_textbox_deck(path: str, template: str) -> str:
+    """Starting deck whose slides contain only free text boxes (no placeholders)."""
+    import pptx_io as P
+    from pptx.util import Inches, Pt
+    prs = P.open_prs(template)
+    P.clear_slides(prs)
+    layouts = list(prs.slide_masters[0].slide_layouts)
+    blank = next((layout for layout in layouts
+                  if (layout.name or "").lower() == "blank"), layouts[0])
+
+    def add_text(slide, text, x, y, w, h, size=18, bold=False):
+        box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        frame = box.text_frame
+        frame.word_wrap = True
+        frame.text = text
+        for paragraph in frame.paragraphs:
+            for run in paragraph.runs:
+                run.font.size = Pt(size)
+                run.font.bold = bold
+
+    slide = prs.slides.add_slide(blank)
+    add_text(slide, "A text-box-only starting deck", 1, 2, 11, 1.2, 32, True)
+    add_text(slide, "Example Author A", 1, 3.4, 11, 0.6)
+    slide.notes_slide.notes_text_frame.text = "Cover notes."
+    contents = [
+        ("Key finding: two samples plus one flight cut field time by 38%",
+         ["Root mean square error stayed near 0.03 m3/m3 on four plots.",
+          "The script and derived tables are released with the note."]),
+        ("Method: four plots, 240 readings each, one 60 m flight",
+         ["Each plot received 240 probe readings on a 5 m grid at two depths.",
+          "Calibration used two samples per plot."]),
+        ("Limitation: one farm, one season, under-represented crusted surfaces",
+         ["Crusted surfaces after heavy rain were under-represented."]),
+    ]
+    for title, items in contents:
+        slide = prs.slides.add_slide(blank)
+        add_text(slide, title, 1, 1.0, 11, 1.0, 24, True)
+        for offset, item in enumerate(items):
+            add_text(slide, item, 1, 2.3 + offset, 11, 0.8)
+        slide.notes_slide.notes_text_frame.text = "Notes for this slide."
+    slide = prs.slides.add_slide(blank)
+    add_text(slide, "Take-aways", 1, 1.0, 11, 1.0, 24, True)
+    add_text(slide, "Two samples plus one flight: 38% less field time and RMSE near 0.03 m3/m3.",
+             1, 2.3, 11, 0.9)
+    slide.notes_slide.notes_text_frame.text = "Closing notes."
+    prs.save(path)
+    return path
+
+
+def make_docx_paper(path: str) -> str:
+    """A minimal DOCX written with the standard library (no python-docx needed)."""
+    import zipfile
+    from xml.sax.saxutils import escape
+    paragraphs = [
+        "A Synthetic DOCX Paper on Soil Moisture",
+        "Authors: Example Author A, Example Author B - Example Institute",
+        "Abstract",
+        "We describe a lightweight workflow that combines low-cost probes with one drone flight.",
+        "Across four plots and 240 probe readings, the workflow reduced field time by 38%.",
+        "1 Introduction",
+        "Soil moisture surveys remain labour intensive and slow across large fields.",
+        "2 Methods",
+        "Four plots received 240 probe readings each at two depths and one drone flight.",
+        "3 Results",
+        "Field time fell from 92 minutes per hectare to 57 minutes per hectare.",
+        "4 Limitations",
+        "The comparison is limited to a single farm and one season.",
+        "5 Conclusion",
+        "Two samples plus one flight reduced field time by 38 percent.",
+    ]
+    body = "".join(
+        '<w:p><w:r><w:t xml:space="preserve">%s</w:t></w:r></w:p>' % escape(text)
+        for text in paragraphs)
+    document = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body>%s<w:sectPr/></w:body></w:document>' % body)
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '</Types>')
+    relationships = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        '</Relationships>')
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", content_types)
+        archive.writestr("_rels/.rels", relationships)
+        archive.writestr("word/document.xml", document)
+    return path
+
+
+def make_scanned_pdf(path: str) -> str:
+    """An image-only PDF: no text layer, so only OCR can read it."""
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (1240, 1754), "white")
+    draw = ImageDraw.Draw(image)
+    font = None
+    for candidate in (r"C:\Windows\Fonts\arial.ttf",
+                      "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+        if os.path.isfile(candidate):
+            try:
+                font = ImageFont.truetype(candidate, 34)
+                break
+            except Exception:
+                font = None
+    y = 100
+    for line in ("Scanned demonstration paper", "A Lightweight Sensor-Fusion Workflow",
+                 "Abstract", "We describe a simple workflow for soil moisture.",
+                 "1 Introduction", "Soil moisture surveys remain labour intensive.",
+                 "2 Methods", "Four plots received 240 probe readings each.",
+                 "3 Results", "Field time fell by 38 percent.",
+                 "4 Conclusion", "Two samples and one flight were enough."):
+        draw.text((90, y), line, fill="black", font=font)
+        y += 110
+    image.save(path, "PDF", resolution=120)
+    return path
+
+
 def write_case(folder: str, paper: str | None, template: str | None, deck: str | None,
                cid: str, images: list | None = None, contract: dict | None = None) -> str:
     C.ensure_dir(folder)
@@ -551,7 +710,7 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
     allow_unmapped = False
 
     if mode in ("build", "migrate", "migrate-fidelity", "claim-plan", "contract-doc",
-                "strict-block"):
+                "strict-block", "textbox-deck"):
         template = make_demo_template(os.path.join(folder, "template.pptx"), log)
         template = template["path"]
     if mode == "migrate":
@@ -621,6 +780,23 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
         verification["ok"] = all(row["ok"] for row in rows)
         verification["result_status"] = result.get("status")
         return verification
+
+    if mode == "template-4x3":
+        template = make_43_template(os.path.join(folder, "template.pptx"), log)
+        render = False
+    if mode == "minimal-template":
+        template = make_minimal_template(os.path.join(folder, "template.pptx"), log)
+        render = False
+    if mode == "docx-paper":
+        paper = make_docx_paper(os.path.join(folder, "paper.docx"))
+        render = False
+    if mode == "textbox-deck":
+        deck = make_textbox_deck(os.path.join(folder, "starting_deck.pptx"), template)
+        render = False
+    if mode == "scanned-pdf":
+        template = make_demo_template(os.path.join(folder, "template.pptx"), log)["path"]
+        paper = make_scanned_pdf(os.path.join(folder, "scanned.pdf"))
+        render = False
 
     if mode == "cli-cwd":
         case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
@@ -763,6 +939,107 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
         verification["result_errors"] = result.get("errors")
         return verification
 
+    if mode == "docx-paper":
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        result = run_case.run(case_path, work, out, strict=False, render=render)
+        verification = verify_scenario(name, out, work, "build")
+        rows = verification["rows"]
+        import ingest
+
+        raw = ingest._docx_text_stdlib(os.path.join(folder, "paper.docx"))
+        _record(rows, "standard-library DOCX fallback reads the body",
+                "240 probe readings" in " ".join(raw), len(raw))
+        _record(rows, "DOCX title is extracted",
+                "DOCX Paper" in ((result.get("deck") or {}).get("title") or ""),
+                (result.get("deck") or {}).get("title"))
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        verification["result_errors"] = result.get("errors")
+        return verification
+
+    if mode in ("template-4x3", "minimal-template"):
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        result = run_case.run(case_path, work, out, strict=False, render=render)
+        verification = verify_scenario(name, out, work, "build")
+        rows = verification["rows"]
+        from pptx import Presentation
+
+        tprs = Presentation(template)
+        dprs = Presentation(os.path.join(out, "deck.pptx"))
+        supplied_layouts = {str(layout.part.partname)
+                            for master in tprs.slide_masters
+                            for layout in master.slide_layouts}
+        used_layouts = {str(slide.slide_layout.part.partname) for slide in dprs.slides}
+        _record(rows, "deck follows the supplied template slide size",
+                (dprs.slide_width, dprs.slide_height) == (tprs.slide_width, tprs.slide_height),
+                (dprs.slide_width, dprs.slide_height, tprs.slide_width, tprs.slide_height))
+        _record(rows, "every page uses a supplied template layout",
+                used_layouts <= supplied_layouts, sorted(used_layouts - supplied_layouts))
+        if mode == "minimal-template":
+            names = sorted({slide.slide_layout.name for slide in dprs.slides})
+            _record(rows, "only the two supplied layouts are used",
+                    set(names) <= {"Title Slide", "Title and Content"}, names)
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        verification["result_errors"] = result.get("errors")
+        return verification
+
+    if mode == "textbox-deck":
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        result = run_case.run(case_path, work, out, strict=False, render=render)
+        verification = verify_scenario(name, out, work, "migrate")
+        rows = verification["rows"]
+        plan_out = C.read_json(os.path.join(out, "plan.json"), {}) or {}
+        slides = plan_out.get("slides") or []
+        content = [spec for spec in slides if spec.get("role") != "title"]
+        completeness = ((result.get("quality") or {}).get("evidence") or {}).get(
+            "completeness") or {}
+        _record(rows, "missing titles are derived from text boxes",
+                bool(content) and all(spec.get("title") for spec in content)
+                and any(spec.get("title_source") == "derived-from-textbox" for spec in content),
+                [(spec.get("id"), spec.get("title_source")) for spec in content])
+        _record(rows, "text-box-only content recall is complete",
+                completeness.get("recall", 0) >= 0.999
+                and not completeness.get("dropped_objects"),
+                (completeness.get("recall"), completeness.get("dropped_objects")))
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        verification["result_errors"] = result.get("errors")
+        return verification
+
+    if mode == "scanned-pdf":
+        case_path = write_case(folder, paper, template, None, "selftest-%s" % name, images,
+                               contract=contract)
+        result = run_case.run(case_path, work, out, strict=False, render=render)
+        rows = []
+        log_text = open(os.path.join(work, "run_log.jsonl"), encoding="utf-8").read()
+        _record(rows, "image-only PDF enters the OCR path",
+                '"paper.ocr' in log_text, "paper.ocr" in log_text)
+        if result.get("status") == "failed":
+            _record(rows, "missing OCR yields an honest failure",
+                    bool(result.get("next_action"))
+                    and not os.path.isfile(os.path.join(out, "deck.pptx")),
+                    result.get("status"))
+            _record(rows, "failure names the scanned-paper remedy",
+                    any("scanned" in item.lower() or "ocr" in item.lower()
+                        for item in result.get("next_action") or []),
+                    result.get("next_action"))
+        else:
+            paper_bundle = C.read_json(os.path.join(work, "case_bundle.json"), {}) or {}
+            sources = {page.get("source")
+                       for page in (paper_bundle.get("paper") or {}).get("pages") or []}
+            _record(rows, "OCR text is used when OCR is available",
+                    "ocr:tesseract" in sources, sorted(str(s) for s in sources if s))
+            _record(rows, "a deck is produced after OCR",
+                    os.path.isfile(os.path.join(out, "deck.pptx")),
+                    (result.get("deck") or {}).get("path"))
+        return {"scenario": name, "rows": rows, "ok": all(row["ok"] for row in rows),
+                "pages": (result.get("deck") or {}).get("slides") or 0,
+                "status": result.get("status")}
+
     case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
                            contract=contract)
     result = run_case.run(case_path, work, out, strict=False, render=render)
@@ -820,7 +1097,8 @@ def main(argv=None) -> int:
     parser.add_argument("--only", default=None,
                         help="build|migrate|reflow|no-template|cjk-edge|deep-contract|"
                              "ambiguous|empty-input|cli-cwd|migrate-fidelity|"
-                             "claim-plan|strict-block|contract-doc")
+                             "claim-plan|strict-block|contract-doc|docx-paper|"
+                             "template-4x3|minimal-template|textbox-deck|scanned-pdf")
     parser.add_argument("--out", default=None, help="where to write the report")
     parser.add_argument("--base", default=None,
                         help="scratch root (default: a temp directory; pass a workspace path "
@@ -835,7 +1113,9 @@ def main(argv=None) -> int:
     print("frontmatter gate:", "PASS" if gate.get("ok") else "FAIL", gate)
     scenarios = ["build", "migrate", "reflow", "no-template", "cjk-edge",
                  "deep-contract", "ambiguous", "empty-input", "cli-cwd",
-                 "migrate-fidelity", "claim-plan", "strict-block", "contract-doc"]
+                 "migrate-fidelity", "claim-plan", "strict-block", "contract-doc",
+                 "docx-paper", "template-4x3", "minimal-template", "textbox-deck",
+                 "scanned-pdf"]
     if args.only:
         scenarios = [args.only]
     reports = []
