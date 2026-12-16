@@ -100,6 +100,8 @@ def generate_template(path: str, log) -> dict:
             _set_layout_geometry(layout, mapping)
         _retire_vertical(prs)
         _set_theme_fonts(prs, "Calibri", preferred_cjk_font(), log)
+        _set_theme_colors(prs, {"accent1": "1F4E79", "accent2": "2E75B6",
+                                "accent3": "C55A11", "accent4": "548235"}, log)
         prs.save(path)
         log.add("template.generated", path=os.path.basename(path),
                 layouts=len(prs.slide_layouts))
@@ -144,6 +146,27 @@ def _set_theme_fonts(prs, latin: str, ea: str, log) -> None:
         log.add("template.theme", latin=latin, ea=ea)
     except Exception as exc:
         log.add("template.theme.error", error=str(exc)[:160])
+
+
+def _set_theme_colors(prs, colors: dict, log) -> None:
+    """Give the generated fallback template a restrained academic accent palette."""
+    part = P._theme_part(prs)
+    if part is None:
+        return
+    try:
+        blob = part.blob.decode("utf-8", "replace")
+        for tag, value in colors.items():
+            start = blob.find("<a:%s>" % tag)
+            end = blob.find("</a:%s>" % tag)
+            if start < 0 or end <= start:
+                continue
+            closing = "</a:%s>" % tag
+            blob = (blob[:start] + '<a:%s><a:srgbClr val="%s"/></a:%s>' % (tag, value, tag)
+                    + blob[end + len(closing):])
+        part._blob = blob.encode("utf-8")
+        log.add("template.colors", **colors)
+    except Exception as exc:
+        log.add("template.colors.error", error=str(exc)[:160])
 
 
 def prepare_template(bundle: dict, work: str, log) -> dict:
@@ -1191,6 +1214,18 @@ class DeckBuilder:
             frame = slide.shapes.add_table(row_count, columns, Emu(box["left"]), Emu(box["top"]),
                                            Emu(box["width"]), Emu(box["height"]))
             table = frame.table
+            accent = None
+            band = None
+            white = None
+            try:
+                from pptx.dml.color import RGBColor  # type: ignore
+
+                raw_accent = str((self.theme.get("colors") or {}).get("accent1") or "1F4E79")
+                accent = RGBColor.from_string(raw_accent.lstrip("#").upper()[:6])
+                white = RGBColor(0xFF, 0xFF, 0xFF)
+                band = RGBColor(0xEE, 0xF2, 0xF7)
+            except Exception:
+                accent = white = band = None
             col_width = int(box["width"] / columns)
             for column in range(columns):
                 table.columns[column].width = col_width
@@ -1201,6 +1236,11 @@ class DeckBuilder:
                     for run in paragraph.runs:
                         run.font.size = __import__("pptx").util.Pt(size)
                         run.font.bold = True
+                        if white is not None:
+                            run.font.color.rgb = white
+                if accent is not None:
+                    cell.fill.solid()
+                    cell.fill.fore_color.rgb = accent
             for r_index, row in enumerate(rows, start=1):
                 for c_index in range(columns):
                     cell = table.cell(r_index, c_index)
@@ -1208,7 +1248,11 @@ class DeckBuilder:
                     for paragraph in cell.text_frame.paragraphs:
                         for run in paragraph.runs:
                             run.font.size = __import__("pptx").util.Pt(size)
+                    if band is not None and r_index % 2 == 0:
+                        cell.fill.solid()
+                        cell.fill.fore_color.rgb = band
             record["table"] = {"rows": row_count, "columns": columns, "size_pt": size,
+                               "style": "accent-header-banded" if accent is not None else "default",
                                "method": "native-table" if body_ph is not None else "native-table-derived"}
             if body_ph is None:
                 record["fallback_shapes"].append("table-derived-box")
