@@ -1,0 +1,104 @@
+{
+ "schema": "evidence_summary/v1",
+ "case_id": "example-case-soil-moisture",
+ "counts": {
+  "pages": 7,
+  "pages_with_sources": 6,
+  "anchors": 11,
+  "unverified_anchors": 0,
+  "figure_pages": 0
+ },
+ "claims": {
+  "content_slides": 6,
+  "claims": 6,
+  "claim_rate": 1.0,
+  "non_generic": 6,
+  "claim_like_rate": 1.0,
+  "bullets_avg": 1.83,
+  "support_flagged": []
+ },
+ "completeness": {
+  "applicable": false
+ },
+ "numbers": {
+  "numbers": 22,
+  "traceable": 22,
+  "rate": 1.0,
+  "untraceable": []
+ },
+ "pages": [
+  {
+   "page": 1,
+   "slide_id": "s01",
+   "role": "title",
+   "title": "Two samples and one flight: a cheap soil-moisture survey",
+   "claim": "Two samples and one flight: a cheap soil-moisture survey",
+   "claim_support": {
+    "status": "title",
+    "quotes": []
+   },
+   "source_slide": null,
+   "sources": 0,
+   "source_kinds": [],
+   "figure": null,
+   "table": false,
+   "notes_chars": 75,
+   "unverified": 0
+  },
+  {
+   "page": 2,
+   "slide_id": "s02",
+   "role": "section",
+   "title": "Can two samples plus one flight be accurate enough?",
+   "claim": "Can two samples plus one flight be accurate enough?",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "1 Introduction",
+      "quote": "can a two-sample calibration, combined with one drone flight, be accurate enough for irrigation scheduling on small plots"
+     }
+    ]
+   },
+   "source_slide": null,
+   "sources": 1,
+   "source_kinds": [
+    "quote"
+   ],
+   "figure": null,
+   "table": false,
+   "notes_chars": 80,
+   "unverified": 0
+  },
+  {
+   "page": 3,
+   "slide_id": "s03",
+   "role": "content",
+   "title": "Four plots, 240 readings each, one 60 m flight",
+   "claim": "Four plots, 240 readings each, one 60 m flight",
+   "claim_support": {
+    "status": "example-agent",
+    "quotes": [
+     {
+      "page": 1,
+      "section": "2 Methods",
+      "quote": "Each plot received 240 probe readings on a 5 m grid at two depths (5 cm and 20 cm)"
+     }
+    ]
+   },
+   "source_slide": null,
+   "sources": 3,
+   "source_kinds": [
+    "quote"
+   ],
+   "figure": null,
+   "table": false,
+   "notes_chars": 89,
+   "unverified": 0
+  }
+ ],
+ "_example": {
+  "note": "First three pages only."
+ }
+}
