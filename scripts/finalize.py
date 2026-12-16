@@ -23,20 +23,54 @@ CANONICAL = ("schema", "case_id", "status", "summary", "deck", "quality", "evide
              "input_manifest", "plan_provenance", "run_context", "next_action")
 
 CONTRACT_HINTS = (
-    ("deck_path", ("deck_path", "pptx", "slide_path", "presentation_path", "file")),
+    ("deck_path", ("deck_path", "editable_pptx", "pptx_path", "output_pptx",
+                   "presentation_path", "presentation_file", "slide_path", "deck_file",
+                   "slides_file", "output_file", "filename", "pptx", "file")),
     ("deck", ("deck", "slides", "presentation")),
-    ("pdf_path", ("pdf_path", "export_path", "rendered_path")),
-    ("slide_count", ("slide_count", "pages", "num_slides", "page_count")),
+    ("pdf_path", ("pdf_path", "exported_pdf", "export_pdf", "pdf_export",
+                  "rendered_pdf", "export_path", "rendered_path", "pdf")),
+    ("slide_count", ("slide_count", "pages", "num_slides", "page_count",
+                     "number_of_slides", "slides_count")),
     ("status", ("status", "state", "run_status")),
-    ("summary", ("summary", "abstract", "description", "conclusion_text")),
-    ("evidence", ("evidence", "citation", "source_map", "traceability")),
-    ("render", ("render", "export_check", "render_status")),
+    ("summary", ("summary", "abstract", "description", "executive_summary",
+                 "conclusion_text")),
+    ("evidence", ("evidence", "citation", "source_map", "traceability", "sources",
+                  "page_evidence", "evidence_map", "evidence_map_path")),
+    ("render", ("render", "export_check", "render_status", "export_status",
+                "render_check", "render_report")),
     ("template", ("template", "layout", "master", "theme")),
     ("uncertainty", ("uncertainty", "uncertain", "limitations", "caveats")),
-    ("figure_count", ("figure_count", "figures", "chart_count")),
-    ("notes_path", ("notes", "speaker_notes", "script")),
+    ("figure_count", ("figure_count", "figures", "chart_count", "figure_pages", "images")),
+    ("notes_path", ("notes_path", "speaker_notes", "speaker_notes_path", "notes",
+                    "script", "talk_script")),
     ("fonts", ("fonts", "typeface", "typography")),
 )
+
+
+def _contract_tree(raw, echo: dict, depth: int = 0):
+    """Echo the declared contract shape (nested groups stay nested)."""
+    if depth > 6:
+        return C.json_safe(raw)
+    groups = ("required", "properties", "fields", "items", "schema", "output_fields",
+              "deliverables", "contract", "outputs")
+    if isinstance(raw, str):
+        name = raw.strip()
+        if name in echo:
+            return {"field": name, **echo[name]}
+        return {"field": name, "value": None, "mapped": False}
+    if isinstance(raw, list):
+        return [_contract_tree(item, echo, depth + 1) for item in raw]
+    if isinstance(raw, dict):
+        out = {}
+        for key, value in raw.items():
+            if key in groups and isinstance(value, (dict, list)):
+                out[key] = _contract_tree(value, echo, depth + 1)
+            elif isinstance(value, (dict, list)):
+                out[key] = {"field": key, "echo": echo.get(key), "schema": C.json_safe(value)}
+            else:
+                out[key] = echo.get(key, {"field": key, "value": None, "mapped": False})
+        return out
+    return C.json_safe(raw)
 
 
 def _artifact(out_dir: str, name: str, description: str = "") -> dict:
@@ -122,6 +156,9 @@ def build_contract_report(bundle: dict, payload: dict) -> tuple:
         "declared_shape": contract.get("shape"),
         "raw_contract": C.json_safe(contract.get("raw")),
         "requested_fields": sorted(fields),
+        "field_sources": C.json_safe(contract.get("field_sources") or {}),
+        "documents": C.json_safe(contract.get("documents") or []),
+        "tree": _contract_tree(contract.get("raw"), echo),
         "mapped": mapped,
         "unmapped": unmapped,
         "satisfied_fields": sorted(item["field"] for item in mapped),
@@ -269,6 +306,11 @@ def render_readme(bundle: dict, plan: dict, out_names: dict) -> str:
 | `layout_audit.json` | which layout each page uses, what was filled, what fell back |
 | `deviations.md` | every fit/split/fallback decision, page by page |
 | `plan.json` | the page plan that produced the deck (editable) |
+| `digest.json` / `digest.md` | evidence-only index used for claim-first planning |
+| `SUMMARY.md` | one-page human-readable summary of this run |
+| `quality_summary.json` | flat quality metrics (inheritance, fit, evidence, render, contract) |
+| `evidence_summary.json` | per-page claim, source count and figure summary |
+| `speaker_notes.md` | speaker notes for every page |
 | `input_summary.json` | resolved inputs, role decisions, ambiguity and hashes |
 | `manifest.json` | file sizes and sha256 for reproducibility |
 
@@ -338,6 +380,157 @@ def map_contract_field(field: str, payload: dict) -> tuple:
     return None, False
 
 
+def render_speaker_notes(plan: dict) -> str:
+    lines = ["# Speaker notes", ""]
+    for index, spec in enumerate(plan.get("slides") or [], start=1):
+        lines.append("## Page %d - %s" % (index, spec.get("title") or ""))
+        lines.append("")
+        lines.append((spec.get("notes") or "").strip() or "_No notes._")
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def build_quality_summary(bundle: dict, plan: dict, build_report: dict, render_report: dict,
+                          lint_report: dict, evidence_map: dict, contract_report: dict,
+                          status: str, deck_info: dict, changes: list,
+                          uncertainty: list) -> dict:
+    """Flat, one-screen quality numbers for a reviewer or an automated grader."""
+    summary_build = build_report.get("summary") or {}
+    checks = render_report.get("checks") or {}
+    stats = lint_report.get("stats") or {}
+    claims = stats.get("claims") or {}
+    completeness = stats.get("completeness") or {}
+    counts = evidence_map.get("counts") or {}
+    return {
+        "schema": "quality_summary/v1",
+        "case_id": bundle.get("case_id"),
+        "status": status,
+        "mode": bundle.get("mode"),
+        "pages": deck_info.get("slides"),
+        "page_count_target": stats.get("slide_count_target"),
+        "page_count_deviation": stats.get("slide_count_deviation"),
+        "template_source": deck_info.get("template_source"),
+        "pages_on_template_layout": summary_build.get("pages_on_template_layout"),
+        "inheritance_violations": summary_build.get("inheritance_violations"),
+        "fallback_shapes": summary_build.get("fallback_shapes"),
+        "min_body_pt": summary_build.get("min_body_pt"),
+        "max_body_pt": summary_build.get("max_body_pt"),
+        "splits": summary_build.get("splits"),
+        "truncations": summary_build.get("truncations"),
+        "figure_pages": summary_build.get("figure_pages"),
+        "max_figure_aspect_deviation": summary_build.get("max_figure_aspect_deviation"),
+        "min_figure_dpi": summary_build.get("min_figure_dpi"),
+        "render_status": render_report.get("status"),
+        "render_pdf_pages": render_report.get("pdf_pages"),
+        "render_text_recall_min": checks.get("text_recall_min"),
+        "images_missing_pages": checks.get("images_missing_pages"),
+        "ink_within_page": checks.get("ink_within_page"),
+        "font_substitutions": len(checks.get("font_substitutions") or []),
+        "evidence_anchors": counts.get("anchors"),
+        "unverified_anchors": counts.get("unverified_anchors"),
+        "verbatim_rate": stats.get("verbatim_rate"),
+        "paper_verbatim_rate": stats.get("paper_verbatim_rate"),
+        "numbers_checked": (stats.get("numbers") or {}).get("numbers"),
+        "numbers_traceable": (stats.get("numbers") or {}).get("traceable"),
+        "numbers_rate": (stats.get("numbers") or {}).get("rate"),
+        "completeness_recall": (completeness.get("recall")
+                                if completeness.get("applicable") else None),
+        "dropped_content": len(completeness.get("dropped") or []),
+        "dropped_objects": len(completeness.get("dropped_objects") or []),
+        "claim_rate": claims.get("claim_rate"),
+        "claim_like_rate": claims.get("claim_like_rate"),
+        "bullets_avg": claims.get("bullets_avg"),
+        "contract_requested": len(contract_report.get("requested_fields") or []),
+        "contract_mapped": len(contract_report.get("satisfied_fields") or []),
+        "contract_unmapped": len(contract_report.get("unmapped_fields") or []),
+        "uncertainty_count": len(uncertainty or []),
+        "changes_count": len(changes or []),
+    }
+
+
+def build_evidence_summary(plan: dict, evidence_map: dict, lint_report: dict) -> dict:
+    stats = lint_report.get("stats") or {}
+    map_pages = {item.get("page"): item for item in evidence_map.get("pages") or []}
+    pages = []
+    for index, spec in enumerate(plan.get("slides") or [], start=1):
+        map_page = map_pages.get(index) or {}
+        sources = map_page.get("sources") or []
+        pages.append({
+            "page": index,
+            "slide_id": spec.get("id"),
+            "role": spec.get("role"),
+            "title": spec.get("title"),
+            "claim": spec.get("claim") or "",
+            "claim_support": C.json_safe(spec.get("claim_support")),
+            "source_slide": spec.get("source_slide"),
+            "sources": len(sources),
+            "source_kinds": sorted({source.get("kind") for source in sources
+                                    if source.get("kind")}),
+            "figure": (spec.get("figure") or {}).get("ref"),
+            "table": bool(spec.get("table")),
+            "notes_chars": len(spec.get("notes") or ""),
+            "unverified": sum(1 for source in sources
+                              if source.get("verification") == "unverified"),
+        })
+    return {
+        "schema": "evidence_summary/v1",
+        "case_id": evidence_map.get("case_id"),
+        "counts": evidence_map.get("counts") or {},
+        "claims": stats.get("claims") or {},
+        "completeness": stats.get("completeness") or {},
+        "numbers": stats.get("numbers") or {},
+        "pages": pages,
+    }
+
+
+def render_summary_md(result: dict) -> str:
+    q = result.get("quality_summary") or {}
+    rows = [
+        ("status", q.get("status")),
+        ("case_id", q.get("case_id")),
+        ("mode", q.get("mode")),
+        ("deck", (result.get("deck") or {}).get("path")),
+        ("pages", q.get("pages")),
+        ("page_count_target", q.get("page_count_target")),
+        ("template", q.get("template_source")),
+        ("pages_on_template_layout", q.get("pages_on_template_layout")),
+        ("inheritance_violations", q.get("inheritance_violations")),
+        ("min_body_pt", q.get("min_body_pt")),
+        ("splits", q.get("splits")),
+        ("truncations", q.get("truncations")),
+        ("max_figure_aspect_deviation", q.get("max_figure_aspect_deviation")),
+        ("render_status", q.get("render_status")),
+        ("render_text_recall_min", q.get("render_text_recall_min")),
+        ("evidence_anchors", q.get("evidence_anchors")),
+        ("verbatim_rate", q.get("verbatim_rate")),
+        ("numbers", "%s/%s" % (q.get("numbers_traceable"), q.get("numbers_checked"))),
+        ("claim_like_rate", q.get("claim_like_rate")),
+        ("contract_mapped", "%s/%s" % (q.get("contract_mapped"), q.get("contract_requested"))),
+        ("completeness_recall", q.get("completeness_recall")),
+    ]
+    lines = ["# Run summary", "",
+             "One-page overview; the machine-readable evidence is in `result.json`,",
+             "`quality_summary.json`, `evidence_summary.json` and `contract_report.json`.", "",
+             "| item | value |", "|-|-|"]
+    for key, value in rows:
+        lines.append("| %s | %s |" % (key, value))
+    lines += ["", "## What to look at first", "",
+              "- `deck.pptx` - editable deck built on the supplied template's layouts",
+              "- `evidence_summary.json` - per-page claim, sources and figures",
+              "- `contract_report.json` - every declared contract field and its mapping",
+              "- `deviations.md` - every fit/split/fallback decision",
+              "- `result.json` - full machine-readable result", ""]
+    if result.get("uncertainty"):
+        lines += ["## Uncertainty", ""]
+        lines += ["- %s" % item for item in result["uncertainty"][:12]]
+        lines.append("")
+    if result.get("next_action"):
+        lines += ["## Next action", ""]
+        lines += ["- %s" % item for item in result["next_action"][:8]]
+        lines.append("")
+    return "\n".join(lines)
+
+
 def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
              build_report: dict | None = None, render_report: dict | None = None,
              lint_report: dict | None = None, status: str | None = None,
@@ -370,7 +563,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
                 continue
             shutil.copyfile(os.path.join(preview_src, name), os.path.join(preview_dst, name))
             previews.append(name)
-    for name in ("plan.json",):
+    for name in ("plan.json", "digest.json", "digest.md"):
         source = os.path.join(work, name)
         if os.path.isfile(source):
             shutil.copyfile(source, os.path.join(out_dir, name))
@@ -399,6 +592,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
         C.write_text(os.path.join(out_dir, "comparison.md"), comparison)
     C.write_text(os.path.join(out_dir, "README.md"),
                  render_readme(bundle, plan, names))
+    C.write_text(os.path.join(out_dir, "speaker_notes.md"), render_speaker_notes(plan))
 
     summary_build = build_report.get("summary") or {}
     stats_lint = lint_report.get("stats") or {}
@@ -461,6 +655,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
             "numbers_checked": stats_lint.get("numbers"),
             "completeness": stats_lint.get("completeness"),
             "coverage": stats_lint.get("coverage"),
+            "claims": stats_lint.get("claims"),
         },
     }
     changes = []
@@ -504,10 +699,12 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
             inferred_status = "failed"
         elif (render_report.get("status") in ("degraded", "unavailable")
               or (lint_report.get("errors") or [])
+              or errors
               or summary_build.get("inheritance_violations")
               or summary_build.get("splits")
               or summary_build.get("truncations")
               or (stats_lint.get("completeness") or {}).get("dropped")
+              or (stats_lint.get("completeness") or {}).get("dropped_objects")
               or (bundle.get("roles") or {}).get("ambiguous")):
             inferred_status = "partial"
         else:
@@ -529,6 +726,9 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
                 actions.append("resolve the plan gate errors in lint_report.json")
             if (stats_lint.get("completeness") or {}).get("dropped"):
                 actions.append("review dropped migrated content in evidence_map.json")
+            if (stats_lint.get("completeness") or {}).get("dropped_objects"):
+                actions.append("review dropped migrated pictures/tables/charts in "
+                               "input_summary.json and lint_report.json")
         next_action = actions
 
     summary = "%s deck: %s pages, %s layouts, evidence anchors %s, render %s" % (
@@ -558,7 +758,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
                      "layouts_available": (build_report.get("template") or {}).get("layouts_available")},
         "uncertainty": uncertainty,
         "figure_count": summary_build.get("figure_pages"),
-        "notes_path": None,
+        "notes_path": os.path.join(out_dir, "speaker_notes.md"),
         "fonts": {"requested": render_report.get("requested_typefaces") or [],
                   "embedded": checks.get("fonts_embedded") or []},
         "input_manifest": input_manifest,
@@ -571,6 +771,12 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
     contract_fields = (bundle.get("contract") or {}).get("fields") or {}
     satisfied = contract_report["satisfied_fields"]
     missing = contract_report["unmapped_fields"]
+    quality_summary = build_quality_summary(
+        bundle, plan, build_report, render_report, lint_report, evidence_map,
+        contract_report, inferred_status, deck_info, changes, uncertainty)
+    C.write_json(os.path.join(out_dir, "quality_summary.json"), quality_summary)
+    evidence_summary = build_evidence_summary(plan, evidence_map, lint_report)
+    C.write_json(os.path.join(out_dir, "evidence_summary.json"), evidence_summary)
 
     result = {
         "schema": "academic-deck-adapter/result/v1",
@@ -581,6 +787,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
         "summary": summary,
         "deck": deck_info,
         "quality": quality,
+        "quality_summary": quality_summary,
         "evidence": payload["evidence"],
         "contract": {
             "source": (bundle.get("contract") or {}).get("source"),
@@ -589,9 +796,15 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
             "unmapped_fields": sorted(missing),
             "raw_present": (bundle.get("contract") or {}).get("raw") is not None,
             "report_path": os.path.join(out_dir, "contract_report.json"),
+            "field_sources": C.json_safe((bundle.get("contract") or {}).get("field_sources") or {}),
+            "documents": C.json_safe((bundle.get("contract") or {}).get("documents") or []),
         },
         "contract_echo": contract_echo,
+        "contract_tree": contract_report.get("tree"),
         "contract_report_path": os.path.join(out_dir, "contract_report.json"),
+        "quality_summary_path": os.path.join(out_dir, "quality_summary.json"),
+        "evidence_summary_path": os.path.join(out_dir, "evidence_summary.json"),
+        "speaker_notes_path": os.path.join(out_dir, "speaker_notes.md"),
         "input_manifest": input_manifest,
         "plan_provenance": plan_provenance,
         "run_context": payload["run_context"],
@@ -610,6 +823,12 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
             _artifact(out_dir, "lint_report.json", "plan gate report"),
             _artifact(out_dir, "render_report.json", "render verification report"),
             _artifact(out_dir, "input_summary.json", "resolved inputs and role decisions"),
+            _artifact(out_dir, "SUMMARY.md", "one-page human-readable run summary"),
+            _artifact(out_dir, "quality_summary.json", "flat quality metrics"),
+            _artifact(out_dir, "evidence_summary.json", "per-page claim and source summary"),
+            _artifact(out_dir, "speaker_notes.md", "speaker notes for every page"),
+            _artifact(out_dir, "digest.json", "evidence digest used for planning"),
+            _artifact(out_dir, "digest.md", "human-readable evidence digest"),
         ],
         "uncertainty": uncertainty,
         "limitations": [
@@ -632,6 +851,7 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
         else:
             result.setdefault("contract_alias", {})[field] = C.json_safe(
                 contract_echo[field]["value"])
+    C.write_text(os.path.join(out_dir, "SUMMARY.md"), render_summary_md(result))
     C.write_json(os.path.join(out_dir, "result.json"), result)
 
     log = C.read_json(os.path.join(work, "case_bundle.json"), {}) or {}
