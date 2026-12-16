@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.4.0 - 2026-12-16
+
+Attempt 3 (`165908`) submitted v0.3.0 (claim-first planning, migration fidelity,
+contract documents, one-page summaries). This release hardens the input surface
+for hidden cases, following the second external review's G5 concerns.
+
+### Added
+
+- DOCX reading no longer depends on `python-docx`: `ingest._docx_text_stdlib`
+  reads `word/document.xml` and tables with `zipfile` + `ElementTree`, and is
+  used whenever python-docx is missing or returns nothing. A minimal DOCX fixture
+  now runs through the whole pipeline.
+- OCR fallback for PDFs without a text layer: if the extracted text is under 80
+  characters and `pdftoppm` + `tesseract` exist, up to 12 pages are OCR'd
+  (page sources become `ocr:tesseract`); if the tools are missing, the attempt
+  is logged and the run still fails honestly with a `next_action` that names
+  the install/scan remedy.
+- `selftest.py` grows to 18 scenarios: `docx-paper` (stdlib fallback),
+  `template-4x3` (stock 4:3 template), `minimal-template` (only Title Slide and
+  Title and Content layouts), `textbox-deck` (starting deck made only of text
+  boxes), `scanned-pdf` (image-only PDF, OCR path or honest failure).
+
+### Fixed
+
+- Titles for slides without a title placeholder are derived from the first body
+  line or text box; that line is removed from the bullets and excluded from the
+  subtitle, so the derived title is not duplicated.
+- Migration completeness deduplicates reused title text when computing token
+  recall, so text-box-only decks reach recall 1.0 instead of showing phantom
+  content loss.
+- PDF OCR is recorded in `paper.ocr_used`; when used, `result.uncertainty`
+  warns that OCR may misread numbers and quotes.
+
 ## v0.3.0 - 2026-12-16
 
 Attempt 2 (`164277`) scored 63.67/100: loading and the run chain now work. The
