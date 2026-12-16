@@ -1,15 +1,15 @@
 {
  "schema": "academic-deck-adapter/result/v1",
  "case_id": "example-case-soil-moisture",
- "run_id": "0587c4880a2526fc",
- "generated_at": "2026-12-15T17:21:03+0800",
+ "run_id": "1049a72e6c4d1bd4",
+ "generated_at": "2026-12-16T10:17:14+0800",
  "status": "ok",
  "summary": "build deck: 7 pages, 2 layouts, evidence anchors 11, render ok",
  "deck": {
   "path": "<run>/out/deck.pptx",
   "exists": true,
-  "bytes": 47315,
-  "sha256": "6f619b0de7fef64a75e38e68fff6ee0681e40b365120ad6662db13ef1d7d0559",
+  "bytes": 47323,
+  "sha256": "c9875f53db5383d3a4eea24d8f5ccb59dd6fbc6e3585c3a68f17617e39564c3a",
   "slides": 7,
   "title": "Two samples and one flight: a cheap soil-moisture survey",
   "language": "en",
@@ -74,8 +74,8 @@
    "paper_verbatim_rate": 1.0,
    "deck_traceable": 0,
    "numbers_checked": {
-    "numbers": 15,
-    "traceable": 15,
+    "numbers": 22,
+    "traceable": 22,
     "rate": 1.0,
     "untraceable": []
    },
@@ -98,8 +98,61 @@
     "has_table": true,
     "has_closing": true,
     "missing": []
+   },
+   "claims": {
+    "content_slides": 6,
+    "claims": 6,
+    "claim_rate": 1.0,
+    "non_generic": 6,
+    "claim_like_rate": 1.0,
+    "bullets_avg": 1.83,
+    "support_flagged": []
    }
   }
+ },
+ "quality_summary": {
+  "schema": "quality_summary/v1",
+  "case_id": "example-case-soil-moisture",
+  "status": "ok",
+  "mode": "build",
+  "pages": 7,
+  "page_count_target": 8,
+  "page_count_deviation": -1,
+  "template_source": "generated",
+  "pages_on_template_layout": 7,
+  "inheritance_violations": [],
+  "fallback_shapes": 1,
+  "min_body_pt": 20.0,
+  "max_body_pt": 32.0,
+  "splits": 0,
+  "truncations": 0,
+  "figure_pages": 0,
+  "max_figure_aspect_deviation": 0.0,
+  "min_figure_dpi": null,
+  "render_status": "ok",
+  "render_pdf_pages": 7,
+  "render_text_recall_min": 0.9474,
+  "images_missing_pages": [],
+  "ink_within_page": true,
+  "font_substitutions": 0,
+  "evidence_anchors": 11,
+  "unverified_anchors": 0,
+  "verbatim_rate": 1.0,
+  "paper_verbatim_rate": 1.0,
+  "numbers_checked": 22,
+  "numbers_traceable": 22,
+  "numbers_rate": 1.0,
+  "completeness_recall": null,
+  "dropped_content": 0,
+  "dropped_objects": 0,
+  "claim_rate": 1.0,
+  "claim_like_rate": 1.0,
+  "bullets_avg": 1.83,
+  "contract_requested": 6,
+  "contract_mapped": 6,
+  "contract_unmapped": 0,
+  "uncertainty_count": 1,
+  "changes_count": 6
  },
  "evidence": {
   "map_path": "<run>/out/evidence_map.json",
@@ -129,7 +182,16 @@
   ],
   "unmapped_fields": [],
   "raw_present": true,
-  "report_path": "<run>/out/contract_report.json"
+  "report_path": "<run>/out/contract_report.json",
+  "field_sources": {
+   "deck_path": "output_contract",
+   "slide_count": "output_contract",
+   "status": "output_contract",
+   "evidence_map": "output_contract",
+   "render_status": "output_contract",
+   "uncertainty": "output_contract"
+  },
+  "documents": []
  },
  "contract_echo": {
   "deck_path": {
@@ -175,7 +237,54 @@
    "mapped": true
   }
  },
+ "contract_tree": {
+  "deck_path": {
+   "value": "<run>/out/deck.pptx",
+   "mapped": true
+  },
+  "slide_count": {
+   "value": 7,
+   "mapped": true
+  },
+  "status": {
+   "value": "ok",
+   "mapped": true
+  },
+  "evidence_map": {
+   "value": {
+    "map_path": "<run>/out/evidence_map.json",
+    "pages": 7,
+    "pages_with_sources": 6,
+    "anchors": 11,
+    "unverified_anchors": 0,
+    "figure_pages": 0
+   },
+   "mapped": true
+  },
+  "render_status": {
+   "value": {
+    "status": "ok",
+    "pages": 7,
+    "page_count_matches": true,
+    "text_recall_min": 0.9474,
+    "images_missing_pages": [],
+    "ink_within_page": true,
+    "font_substitutions": [],
+    "preview_pages": 7
+   },
+   "mapped": true
+  },
+  "uncertainty": {
+   "value": [
+    "No pptx template was supplied by the case; a 16:9 master/layout template was generated and used, which is recorded as a fallback."
+   ],
+   "mapped": true
+  }
+ },
  "contract_report_path": "<run>/out/contract_report.json",
+ "quality_summary_path": "<run>/out/quality_summary.json",
+ "evidence_summary_path": "<run>/out/evidence_summary.json",
+ "speaker_notes_path": "<run>/out/speaker_notes.md",
  "input_manifest": {
   "schema": "input_manifest/v1",
   "case_path": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case/case.json",
@@ -213,7 +322,7 @@
     "kind": "ppt",
     "origin": "role decision",
     "bytes": 27538,
-    "sha256": "818a00d410333b41b244d604f2e692ba7080d021e377a9fe7cbfc0041ef19135",
+    "sha256": "21f3783b3e8dac2daf8376dd5b2e32464a01e89b0e26de51c280f21bcd5ba3c2",
     "exists": true
    },
    {
@@ -222,8 +331,8 @@
     "role": "unclassified",
     "kind": "text",
     "origin": "scan:C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples",
-    "bytes": 2450,
-    "sha256": "1bdd68eae6ba7cb7ce2e04012444022c42fa6d4e4765defa3551b234a2d7d57c",
+    "bytes": 3184,
+    "sha256": "aa52c51e8d99e7a4dec5cae712ee3e78ab1678aa7897f83fdfe18cd8bc49041b",
     "exists": true
    },
    {
@@ -242,8 +351,8 @@
     "role": "unclassified",
     "kind": "text",
     "origin": "scan:C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/examples/example-case",
-    "bytes": 6379,
-    "sha256": "94e9324ad3419c537ca75e938cb012c516d285c6d64ed2a84b4dab532e0816b8",
+    "bytes": 8832,
+    "sha256": "7276982cf52d932b8576d6872cf8f41b3765abdc68afe7cf68b0c7ef92d144a1",
     "exists": true
    }
   ]
@@ -267,11 +376,11 @@
   },
   "plan_generated_by": null,
   "plan_slides": 7,
-  "recorded_at": "2026-12-15T17:21:03+0800"
+  "recorded_at": "2026-12-16T10:17:14+0800"
  },
  "run_context": {
   "entry_script": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/scripts/run_case.py",
-  "cwd": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/scripts",
+  "cwd": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72",
   "python": "3.12.14",
   "python_executable": "C:/Users/22628/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/python.exe",
   "platform": "Windows-11-10.0.26300-SP0",
@@ -311,7 +420,7 @@
    "pdftoppm": true,
    "pdftotext": true
   },
-  "started_at": "2026-12-15T17:20:45+0800"
+  "started_at": "2026-12-16T10:17:07+0800"
  },
  "next_action": [],
  "artifacts": [
@@ -319,49 +428,49 @@
    "name": "deck.pptx",
    "path": "<run>/out/deck.pptx",
    "exists": true,
-   "bytes": 47315,
+   "bytes": 47323,
    "description": "editable presentation",
-   "sha256": "6f619b0de7fef64a75e38e68fff6ee0681e40b365120ad6662db13ef1d7d0559"
+   "sha256": "c9875f53db5383d3a4eea24d8f5ccb59dd6fbc6e3585c3a68f17617e39564c3a"
   },
   {
    "name": "deck.pdf",
    "path": "<run>/out/deck.pdf",
    "exists": true,
-   "bytes": 135604,
+   "bytes": 179734,
    "description": "LibreOffice export used for the render checks",
-   "sha256": "3db17a077c0999c09a2a557146f38a7424e7ba3faba245853c831a66ce97e25e"
+   "sha256": "ec00b2b3d8852ef7670a09437ac12c36d945681b41352fc954f73eaaf638652e"
   },
   {
    "name": "evidence_map.json",
    "path": "<run>/out/evidence_map.json",
    "exists": true,
-   "bytes": 6542,
+   "bytes": 7160,
    "description": "page-level evidence mapping",
-   "sha256": "c61c8c833969d9410dd5fceb1a4ba0d7d39d14fd12466f2588c799e28b863ac2"
+   "sha256": "eb06e3524025254e9fa5eb2126fe27a043d992363d3cfacbbdadb24368d3f6af"
   },
   {
    "name": "contract_report.json",
    "path": "<run>/out/contract_report.json",
    "exists": true,
-   "bytes": 2342,
+   "bytes": 3612,
    "description": "contract field mapping and unmapped report",
-   "sha256": "d755df41de625541882138afab8cb131ec32ffdd804eafe4bf1508718aecdb84"
+   "sha256": "b0f1fb4891e1010bb555ad493d735da62baab96377a6cec39787fcdc0b2a9b49"
   },
   {
    "name": "layout_audit.json",
    "path": "<run>/out/layout_audit.json",
    "exists": true,
-   "bytes": 7566,
+   "bytes": 7708,
    "description": "layout inheritance audit",
-   "sha256": "6274e042e09192f54068d87c1cb59f583692891034695d2e2bb1ee2fb69e89a7"
+   "sha256": "f25cb40880f0c2a62f3d93ad581dbc17ea1e93abfa2aa0e7504e54c637549a65"
   },
   {
    "name": "deviations.md",
    "path": "<run>/out/deviations.md",
    "exists": true,
-   "bytes": 737,
+   "bytes": 813,
    "description": "per-page deviations and decisions",
-   "sha256": "820b32258c39ad891a47e9507c77e4034f4ea6987234cb5f87889388eca4fbd7"
+   "sha256": "7ce7725e624f653e6154f9a531a96281e20d3f8cac2b80027c9dcd7be9737d29"
   },
   {
    "name": "comparison.md",
@@ -374,25 +483,25 @@
    "name": "plan.json",
    "path": "<run>/out/plan.json",
    "exists": true,
-   "bytes": 8986,
+   "bytes": 11369,
    "description": "page plan used to build the deck",
-   "sha256": "c635488f80f2554cc6750fdeec50d65284c61fb881bc3db5b53ebba010cf0342"
+   "sha256": "c1d31380716aaf8cff735ebf966a8deda6f733ca68d19a220d47380b75db9dc6"
   },
   {
    "name": "lint_report.json",
    "path": "<run>/out/lint_report.json",
    "exists": true,
-   "bytes": 980,
+   "bytes": 1157,
    "description": "plan gate report",
-   "sha256": "a07427fb22a189f057d1e3c5f6f26b4494b09c0c0dcdad8f170a862d843a08a9"
+   "sha256": "327b2b6cdc4bb6fe0cfa4afbfc471f72628f1a652cfc44fb2e59c7246bb3428e"
   },
   {
    "name": "render_report.json",
    "path": "<run>/out/render_report.json",
    "exists": true,
-   "bytes": 5469,
+   "bytes": 6058,
    "description": "render verification report",
-   "sha256": "6e88aaacf1bd83128ada676584767cce02b2c67e660f2b9c2a162851a6f9cc80"
+   "sha256": "d0e97ab68912c2433c085d12afa804404958c6c730c012cafc69059a139a7a1c"
   },
   {
    "name": "input_summary.json",
@@ -400,6 +509,53 @@
    "exists": false,
    "bytes": 0,
    "description": "resolved inputs and role decisions"
+  },
+  {
+   "name": "SUMMARY.md",
+   "path": "<run>/out/SUMMARY.md",
+   "exists": false,
+   "bytes": 0,
+   "description": "one-page human-readable run summary"
+  },
+  {
+   "name": "quality_summary.json",
+   "path": "<run>/out/quality_summary.json",
+   "exists": true,
+   "bytes": 1060,
+   "description": "flat quality metrics",
+   "sha256": "3afb1213fa8bc3525e3ee51c88f7f8ce3f9669487750f463894759ecc3d13fb9"
+  },
+  {
+   "name": "evidence_summary.json",
+   "path": "<run>/out/evidence_summary.json",
+   "exists": true,
+   "bytes": 4689,
+   "description": "per-page claim and source summary",
+   "sha256": "aaf434a020877de2680f2313919ced363f9e0f854ed5a5458ce4f9119a088645"
+  },
+  {
+   "name": "speaker_notes.md",
+   "path": "<run>/out/speaker_notes.md",
+   "exists": true,
+   "bytes": 1054,
+   "description": "speaker notes for every page",
+   "sha256": "24fb4163886960e8396e235bb115b6caf1f5011b18747763dd9b4d573b3e165c"
+  },
+  {
+   "name": "digest.json",
+   "path": "<run>/out/digest.json",
+   "exists": true,
+   "bytes": 15720,
+   "description": "evidence digest used for planning",
+   "sha256": "cacfdb21190f229b3ebc3283c3b267c6dfcd326e33d7b65fdb8454ae9e740331"
+  },
+  {
+   "name": "digest.md",
+   "path": "<run>/out/digest.md",
+   "exists": true,
+   "bytes": 9947,
+   "description": "human-readable evidence digest",
+   "sha256": "f908095c45486c2721c1c52edc5c4399ea08a98546ca212a5cc7fdf0cf99faf5"
   }
  ],
  "uncertainty": [
@@ -412,8 +568,28 @@
  ],
  "changes": [
   {
+   "page": 2,
+   "decision": "title-stepped:0.88"
+  },
+  {
+   "page": 4,
+   "decision": "title-stepped:0.88"
+  },
+  {
    "page": 4,
    "decision": "body-shortened-for-table"
+  },
+  {
+   "page": 5,
+   "decision": "title-stepped:0.88"
+  },
+  {
+   "page": 6,
+   "decision": "title-stepped:0.70"
+  },
+  {
+   "page": 7,
+   "decision": "title-stepped:0.76"
   }
  ],
  "errors": [],
@@ -439,6 +615,6 @@
  },
  "_example": {
   "note": "Trimmed example output of the bundled SYNTHETIC case (examples/example-case). Binary artefacts (deck.pptx, deck.pdf, previews/) are omitted because the submission must stay text-only; every number below was produced by the scripts.",
-  "command": "python3 scripts/run_case.py --case examples/example-case/case.json --work <run>/work --out <run>/out --plan examples/example-case/plan.example.json"
+  "command": "python3 scripts/run_case.py --case examples/example-case/case.json --work <run>/work --out <run>/out --plan examples/example-case/plan.example.json --strict"
  }
 }
