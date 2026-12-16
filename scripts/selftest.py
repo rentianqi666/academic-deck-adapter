@@ -49,6 +49,26 @@ CONTRACT = {
     "uncertainty": "what could not be verified",
 }
 
+CONTRACT_DOC_MD = """# Execution contract
+
+Required fields for the final result:
+
+- `deck_path`: editable pptx path
+- `exported_pdf`: exported pdf path
+- `speaker_notes`: speaker notes file
+- `slide_count`: number of pages
+- `zzz_custom_flag`: a field the mapper cannot know
+"""
+
+INTERFACE_EXAMPLE = {
+    "output_contract": {
+        "deck_path": "editable pptx",
+        "exported_pdf": "exported pdf",
+        "speaker_notes": "speaker notes file",
+        "render_status": "render check result",
+    }
+}
+
 
 # --------------------------------------------------------------------------- #
 # fixtures
@@ -116,7 +136,7 @@ def make_figure(path: str, caption: str, width=1400, height=520) -> str:
     return path
 
 
-def make_bad_deck(path: str, template: str, figure: str) -> str:
+def make_bad_deck(path: str, template: str, figure: str, rich: bool = False) -> str:
     """A deck with the exact defects the task description complains about."""
     import pptx_io as P
     from pptx import Presentation
@@ -137,6 +157,9 @@ def make_bad_deck(path: str, template: str, figure: str) -> str:
 
     cover = prs.slides.add_slide(layout_with(["title slide"], body=False))
     cover.shapes.title.text = "Soil moisture sensor fusion - field trial"
+    if rich:
+        # a two-paragraph title must not lose its second line during extraction
+        cover.shapes.title.text_frame.add_paragraph().text = "Preliminary field results"
     for placeholder in cover.placeholders:
         if P.ph_type_name(placeholder) in ("SUBTITLE", "BODY"):
             placeholder.text_frame.text = "Example Author A \u00b7 Example Institute \u00b7 2024"
@@ -164,11 +187,21 @@ def make_bad_deck(path: str, template: str, figure: str) -> str:
     for paragraph in frame.paragraphs:
         for run in paragraph.runs:
             run.font.size = __import__("pptx").util.Pt(9)     # unreadably small
+    if rich:
+        # non-placeholder text boxes: callouts that must survive migration
+        callout = content.shapes.add_textbox(Inches(7.4), Inches(1.4), Inches(4.6), Inches(1.2))
+        callout.text_frame.text = "Key takeaway: field time fell 38% versus the hand-held survey."
+        callout2 = content.shapes.add_textbox(Inches(7.4), Inches(2.9), Inches(4.6), Inches(1.0))
+        callout2.text_frame.text = "Calibration used two samples per plot."
+        content.notes_slide.notes_text_frame.text = "Pause after the field-time number."
 
     picture_slide = prs.slides.add_slide(layout_with(["title only"], body=False))
     picture_slide.shapes.title.text = "Figure 1 - agreement with the probe reference"
     picture_slide.shapes.add_picture(figure, Inches(1.0), Inches(2.0),
                                      Inches(5.0), Inches(4.0))    # stretched on purpose
+    if rich:
+        picture_slide.shapes.add_picture(figure, Inches(7.4), Inches(2.2),
+                                         Inches(3.2), Inches(2.8))
 
     table_slide = prs.slides.add_slide(layout_with(["title and content"]))
     table_slide.shapes.title.text = "Per-plot agreement"
@@ -183,6 +216,32 @@ def make_bad_deck(path: str, template: str, figure: str) -> str:
             ["D", "60", "0.028", "0.001"]]):
         for column_index, value in enumerate(row):
             table.cell(row_index, column_index).text = value
+    if rich:
+        frame2 = table_slide.shapes.add_table(3, 3, Inches(6.4), Inches(4.9),
+                                              Inches(5.4), Inches(1.6))
+        table2 = frame2.table
+        for row_index, row in enumerate([
+                ["plot", "readings", "RMSE"],
+                ["E", "60", "0.029"],
+                ["F", "60", "0.030"]]):
+            for column_index, value in enumerate(row):
+                table2.cell(row_index, column_index).text = value
+
+    if rich:
+        chart_slide = prs.slides.add_slide(layout_with(["title and content"]))
+        chart_slide.shapes.title.text = "Field time by method"
+        from pptx.chart.data import ChartData
+        from pptx.enum.chart import XL_CHART_TYPE
+
+        data = ChartData()
+        data.categories = ["plot A", "plot B", "plot C", "plot D"]
+        data.add_series("hand-held", (90, 95, 88, 92))
+        data.add_series("fused", (55, 58, 56, 59))
+        chart = chart_slide.shapes.add_chart(
+            XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1.0), Inches(1.8),
+            Inches(7.6), Inches(4.0), data).chart
+        chart.has_title = True
+        chart.chart_title.text_frame.text = "Field time by method"
 
     closing = prs.slides.add_slide(layout_with(["title and content"]))
     closing.shapes.title.text = "Take-aways"
@@ -278,6 +337,64 @@ m3/m3，20 厘米深度为 0.031 m3/m3，偏差均小于 0.004 m3/m3。外业时
 # --------------------------------------------------------------------------- #
 # checks
 # --------------------------------------------------------------------------- #
+
+
+def agent_claim_plan() -> dict:
+    """A hand-authored claim-first plan, as an agent would write from digest.json."""
+    def ev(quote, section):
+        return {"kind": "quote", "page": 1, "section": section, "quote": quote}
+
+    def content(sid, role, title, items, notes):
+        bullets = [{"text": quote, "level": 0, "evidence": [ev(quote, section)]}
+                   for quote, section in items]
+        return {
+            "id": sid, "role": role, "title": title, "claim": title,
+            "claim_support": {"status": "agent-authored",
+                              "quotes": [ev(items[0][0], items[0][1])] if items else []},
+            "bullets": bullets, "notes": notes,
+            "evidence": [ev(quote, section) for quote, section in items],
+        }
+
+    title = "A Lightweight Sensor-Fusion Workflow for Soil-Moisture Surveys"
+    slides = [{
+        "id": "s01", "role": "title", "title": title,
+        "subtitle": "Example Author A, Example Author B \u2014 Example Institute (demo data)",
+        "claim": title, "claim_support": {"status": "title"},
+        "bullets": [], "notes": "Open with the decision problem: irrigation scheduling on small plots.",
+        "evidence": [],
+    }]
+    slides.append(content(
+        "s02", "section", "Two calibration samples and one drone flight cut field time by 38%",
+        [("Across four plots and 240 probe readings, the workflow reduced field time per hectare "
+          "by 38% compared with a hand-held survey while keeping root-mean-square error below "
+          "0.031 m3/m3.", "Abstract"),
+         ("The workflow needs only two calibration samples per plot and runs on a laptop.",
+          "Abstract")],
+        "One sentence per number; the abstract is the source of both claims."))
+    slides.append(content(
+        "s03", "content", "Fused estimates tracked the probe reference with RMSE near 0.03 m3/m3",
+        [("Root mean square error was 0.028 m3/m3 at 5 cm depth and 0.031 m3/m3 at 20 cm depth, "
+          "and the bias stayed below 0.004 m3/m3 in every plot.", "3 Results"),
+         ("Field time fell from 92 minutes per hectare to 57 minutes per hectare, a reduction of "
+          "38%, because the drone flight replaced two thirds of the walking transects.",
+          "3 Results")],
+        "Read the two numbers slowly; they are the core of the evidence."))
+    slides.append(content(
+        "s04", "content", "The comparison is limited to a single farm and a single season",
+        [("The comparison is limited to a single farm and a single season.", "5 Limitations"),
+         ("The result should not be read as a general claim about drone-based moisture retrieval.",
+          "4 Discussion")],
+        "State the scope before anyone over-generalises."))
+    slides.append(content(
+        "s05", "section", "Field time fell 38% while error stayed near 0.03 m3/m3",
+        [("A two-sample calibration with one drone flight reduced field time by 38% while holding "
+          "root-mean-square error near 0.03 m3/m3 on four small plots.", "6 Conclusion")],
+        "Close on the practical claim and the open question about crusted surfaces."))
+    return {"schema": "deck_plan/v1", "case_id": "selftest-claim-plan",
+            "meta": {"title": title,
+                     "subtitle": "Example Author A, Example Author B \u2014 Example Institute (demo data)",
+                     "language": "en", "mode": "build", "claim_style": "claim-first"},
+            "slides": slides, "generated_by": "selftest:agent-authored-claim-first"}
 
 
 def _record(rows: list, expectation: str, ok: bool, detail) -> None:
@@ -384,10 +501,29 @@ def verify_scenario(name: str, out_dir: str, work: str, mode: str,
           (result.get("plan_provenance") or {}).get("case_id"))
     check("next_action is a list", isinstance(result.get("next_action"), list),
           result.get("next_action"))
+    for fname in ("digest.json", "digest.md", "SUMMARY.md", "quality_summary.json",
+                  "evidence_summary.json", "speaker_notes.md"):
+        check("%s written" % fname, os.path.isfile(os.path.join(out_dir, fname)), fname)
+    qs = result.get("quality_summary") or {}
+    check("quality_summary has claim and contract metrics",
+          "claim_like_rate" in qs and "contract_mapped" in qs, sorted(qs.keys())[:8])
+    check("contract_tree echoed in result", isinstance(result.get("contract_tree"), (dict, list)),
+          type(result.get("contract_tree")).__name__)
+    digest = C.read_json(os.path.join(work, "digest.json"), {}) or {}
+    check("digest carries paper evidence", len(digest.get("evidence") or []) >= 3,
+          len(digest.get("evidence") or []))
+    claim_stats = (((result.get("quality") or {}).get("evidence") or {}).get("claims") or {})
+    check("every content page has a claim", claim_stats.get("claim_rate", 0) >= 0.999,
+          claim_stats)
+    if mode in ("build", "claim-plan"):
+        check("claim-first titles >= 50%", claim_stats.get("claim_like_rate", 0) >= 0.5,
+              claim_stats.get("claim_like_rate"))
     if mode in ("migrate", "reflow"):
         completeness = ((result.get("quality") or {}).get("evidence") or {}).get("completeness") or {}
         check("migrated content recall >= 0.9", completeness.get("recall", 0) >= 0.9,
               completeness.get("recall"))
+        check("migrated pictures/tables/charts retained",
+              not completeness.get("dropped_objects"), completeness.get("object_counts"))
     return {"scenario": name, "rows": rows, "ok": all(row["ok"] for row in rows),
             "pages": pages, "status": result.get("status")}
 
@@ -414,12 +550,17 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
     allow_failed = False
     allow_unmapped = False
 
-    if mode in ("build", "migrate"):
+    if mode in ("build", "migrate", "migrate-fidelity", "claim-plan", "contract-doc",
+                "strict-block"):
         template = make_demo_template(os.path.join(folder, "template.pptx"), log)
         template = template["path"]
     if mode == "migrate":
         figure = make_figure(os.path.join(folder, "figure1.png"), "Figure 1 agreement plot")
         deck = make_bad_deck(os.path.join(folder, "starting_deck.pptx"), template, figure)
+    if mode == "migrate-fidelity":
+        figure = make_figure(os.path.join(folder, "figure1.png"), "Figure 1 agreement plot")
+        deck = make_bad_deck(os.path.join(folder, "starting_deck.pptx"), template, figure,
+                             rich=True)
     if mode == "build":
         images = [make_figure(os.path.join(folder, "figure1.png"), "Figure 1 agreement plot"),
                   make_figure(os.path.join(folder, "figure2.png"), "Figure 2 field time", 1200, 700)]
@@ -504,6 +645,124 @@ def run_scenario(name: str, base: str, mode: str) -> dict:
         verification["result_status"] = (C.read_json(os.path.join(out, "result.json"), {}) or {}).get("status")
         return verification
 
+    if mode == "migrate-fidelity":
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        result = run_case.run(case_path, work, out, strict=False, render=render)
+        verification = verify_scenario(name, out, work, "migrate")
+        rows = verification["rows"]
+        plan_out = C.read_json(os.path.join(out, "plan.json"), {}) or {}
+        slides = plan_out.get("slides") or []
+        titles = [spec.get("title") or "" for spec in slides]
+        _record(rows, "multi-paragraph title keeps both lines",
+                any("Preliminary field results" in title for title in titles), titles[:2])
+        joined_bullets = " ".join(b.get("text") or "" for spec in slides
+                                  for b in spec.get("bullets") or [])
+        _record(rows, "non-placeholder text boxes are migrated",
+                "38%" in joined_bullets and "two samples per plot" in joined_bullets,
+                C.clip(joined_bullets, 160))
+        _record(rows, "both source tables are kept",
+                sum(1 for spec in slides if spec.get("table")) >= 2,
+                sum(1 for spec in slides if spec.get("table")))
+        _record(rows, "chart gets an explicit page or caption card",
+                any("(Chart" in (spec.get("title") or "") for spec in slides)
+                or any(str((spec.get("figure") or {}).get("source") or "").startswith(
+                    "starting-deck-chart") for spec in slides),
+                [spec.get("title") for spec in slides][-4:])
+        _record(rows, "two pictures are migrated",
+                sum(1 for spec in slides
+                    if (spec.get("figure") or {}).get("source") == "starting-deck") >= 2,
+                sum(1 for spec in slides
+                    if (spec.get("figure") or {}).get("source") == "starting-deck"))
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        verification["result_errors"] = result.get("errors")
+        return verification
+
+    if mode == "claim-plan":
+        plan_path = os.path.join(folder, "agent_plan.json")
+        C.write_json(plan_path, agent_claim_plan())
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        result = run_case.run(case_path, work, out, plan_path=plan_path, strict=True,
+                              render=False)
+        verification = verify_scenario(name, out, work, "build")
+        rows = verification["rows"]
+        lint = C.read_json(os.path.join(out, "lint_report.json"), {}) or {}
+        plan_out = C.read_json(os.path.join(out, "plan.json"), {}) or {}
+        titles = [spec.get("title") or "" for spec in plan_out.get("slides") or []
+                  if spec.get("role") != "title"]
+        _record(rows, "strict lint accepted the agent claim-first plan",
+                not (lint.get("errors") or []), lint.get("errors"))
+        _record(rows, "agent-authored claim titles reach the ledger",
+                any("38%" in title for title in titles), titles[:4])
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        verification["result_errors"] = result.get("errors")
+        return verification
+
+    if mode == "strict-block":
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract=contract)
+        run_case.run(case_path, work, out, strict=False, render=False)
+        before = C.sha256_file(os.path.join(out, "result.json"))
+        bad_plan = agent_claim_plan()
+        bad_plan["slides"][1]["bullets"][0]["text"] = (
+            "The workflow saves 99 percent of all fieldwork in every season.")
+        bad_plan["slides"][1]["bullets"][0]["evidence"][0]["quote"] = (
+            "the workflow saves 99 percent of all fieldwork in every season")
+        bad_path = os.path.join(folder, "bad_plan.json")
+        C.write_json(bad_path, bad_plan)
+        result = run_case.run(case_path, work, out, plan_path=bad_path, strict=True,
+                              render=False)
+        after = C.sha256_file(os.path.join(out, "result.json"))
+        lint = C.read_json(os.path.join(work, "lint_report.json"), {}) or {}
+        rows = []
+        _record(rows, "strict gate blocks a hallucinated quote",
+                result.get("status") == "blocked", result.get("status"))
+        _record(rows, "strict gate reports the failing check",
+                any(item.get("code") == "quotes-unverified-strict"
+                    for item in (lint.get("errors") or [])),
+                [item.get("code") for item in (lint.get("errors") or [])])
+        _record(rows, "baseline output is untouched after a blocked strict run",
+                before == after, {"before": before[:12], "after": after[:12]})
+        return {"scenario": name, "rows": rows, "ok": all(row["ok"] for row in rows),
+                "pages": 0, "status": result.get("status")}
+
+    if mode == "contract-doc":
+        case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
+                               contract={"deck_path": "editable pptx",
+                                         "slide_count": "pages",
+                                         "status": "ok | partial | failed"})
+        C.write_text(os.path.join(folder, "execution-contract.md"), CONTRACT_DOC_MD)
+        C.write_json(os.path.join(folder, "interface-example.json"), INTERFACE_EXAMPLE)
+        result = run_case.run(case_path, work, out, strict=False, render=False)
+        verification = verify_scenario(
+            name, out, work, "build", allow_unmapped=True,
+            expected_fields={"deck_path", "slide_count", "status", "exported_pdf",
+                             "speaker_notes", "render_status", "zzz_custom_flag"})
+        rows = verification["rows"]
+        report = C.read_json(os.path.join(out, "contract_report.json"), {}) or {}
+        docs = {doc.get("name") for doc in report.get("documents") or []}
+        _record(rows, "execution-contract.md discovered",
+                "execution-contract.md" in docs, sorted(docs))
+        _record(rows, "interface-example.json discovered",
+                "interface-example.json" in docs, sorted(docs))
+        echo = result.get("contract_echo") or {}
+        _record(rows, "document-declared fields are mapped",
+                all((echo.get(field) or {}).get("mapped") for field in
+                    ("exported_pdf", "speaker_notes", "render_status")),
+                {field: (echo.get(field) or {}).get("mapped") for field in
+                 ("exported_pdf", "speaker_notes", "render_status")})
+        _record(rows, "field source is recorded",
+                (report.get("field_sources") or {}).get("exported_pdf")
+                == "execution-contract.md",
+                (report.get("field_sources") or {}).get("exported_pdf"))
+        verification["ok"] = all(row["ok"] for row in rows)
+        verification["result_status"] = result.get("status")
+        verification["result_errors"] = result.get("errors")
+        return verification
+
     case_path = write_case(folder, paper, template, deck, "selftest-%s" % name, images,
                            contract=contract)
     result = run_case.run(case_path, work, out, strict=False, render=render)
@@ -560,7 +819,8 @@ def main(argv=None) -> int:
     parser.add_argument("--keep", action="store_true", help="keep scratch directories")
     parser.add_argument("--only", default=None,
                         help="build|migrate|reflow|no-template|cjk-edge|deep-contract|"
-                             "ambiguous|empty-input|cli-cwd")
+                             "ambiguous|empty-input|cli-cwd|migrate-fidelity|"
+                             "claim-plan|strict-block|contract-doc")
     parser.add_argument("--out", default=None, help="where to write the report")
     parser.add_argument("--base", default=None,
                         help="scratch root (default: a temp directory; pass a workspace path "
@@ -574,7 +834,8 @@ def main(argv=None) -> int:
     gate = frontmatter_gate(args.yaml_path)
     print("frontmatter gate:", "PASS" if gate.get("ok") else "FAIL", gate)
     scenarios = ["build", "migrate", "reflow", "no-template", "cjk-edge",
-                 "deep-contract", "ambiguous", "empty-input", "cli-cwd"]
+                 "deep-contract", "ambiguous", "empty-input", "cli-cwd",
+                 "migrate-fidelity", "claim-plan", "strict-block", "contract-doc"]
     if args.only:
         scenarios = [args.only]
     reports = []
