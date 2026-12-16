@@ -1,7 +1,7 @@
 {
  "schema": "evidence_digest/v1",
  "case_id": "example-case-soil-moisture",
- "generated_at": "2026-12-16T10:17:07+0800",
+ "generated_at": "2026-12-16T10:30:23+0800",
  "mode": "build",
  "paper": {
   "name": "paper.md",
