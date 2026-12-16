@@ -381,6 +381,7 @@ def read_source_deck(path: str, work: str, log) -> dict:
             "pictures": [],
             "tables": [],
             "charts": 0,
+            "chart_objects": [],
             "notes": "",
             "has_title_ph": False,
             "size_pt_min": None,
@@ -401,7 +402,9 @@ def read_source_deck(path: str, work: str, log) -> dict:
             if getattr(shape, "is_placeholder", False) and is_title(shape):
                 text = _shape_text(shape).strip()
                 if text and not row["title"]:
-                    row["title"] = text.split("\n")[0]
+                    # a title placeholder can hold several paragraphs; keep them all
+                    row["title"] = " ".join(line.strip() for line in text.splitlines()
+                                            if line.strip())
                     row["title_source"] = "title-placeholder"
                     row["has_title_ph"] = True
                 for para in _paragraphs(shape):
@@ -436,7 +439,8 @@ def read_source_deck(path: str, work: str, log) -> dict:
                     if para["size_pt"]:
                         sizes.append(para["size_pt"])
                 if not row["title"] and index == 0:
-                    row["title"] = text.split("\n")[0]
+                    row["title"] = " ".join(line.strip() for line in text.splitlines()
+                                            if line.strip())
                     row["title_source"] = "first-text"
             try:
                 if shape.has_table:
@@ -452,6 +456,25 @@ def read_source_deck(path: str, work: str, log) -> dict:
                         })
                 if shape.has_chart:
                     row["charts"] += 1
+                    chart_info = {"left": int(shape.left or 0), "top": int(shape.top or 0),
+                                  "width": int(shape.width or 0),
+                                  "height": int(shape.height or 0)}
+                    try:
+                        chart = shape.chart
+                        chart_info["chart_type"] = str(getattr(chart, "chart_type", ""))
+                        try:
+                            if chart.has_title:
+                                chart_info["title"] = (chart.chart_title.text_frame.text or "").strip()
+                        except Exception:
+                            pass
+                        try:
+                            chart_info["series"] = [str(getattr(s, "name", "") or "")
+                                                    for s in chart.plots[0].series][:8]
+                        except Exception:
+                            pass
+                    except Exception:
+                        pass
+                    row["chart_objects"].append(chart_info)
             except Exception:
                 pass
             try:
@@ -578,6 +601,11 @@ def audit_source_deck(deck: dict) -> dict:
             "stretched_pictures": len(stretched),
             "small_text_pages": len({item["slide"] for item in small_text}),
             "slides": total_slides,
+            "pictures": sum(len(row.get("pictures") or []) for row in slides),
+            "tables": sum(len(row.get("tables") or []) for row in slides),
+            "charts": sum(int(row.get("charts") or 0) for row in slides),
+            "extra_texts": sum(len(row.get("extra_texts") or []) for row in slides),
+            "notes_pages": sum(1 for row in slides if (row.get("notes") or "").strip()),
         },
     }
 
