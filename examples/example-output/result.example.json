@@ -1,15 +1,15 @@
 {
  "schema": "academic-deck-adapter/result/v1",
  "case_id": "example-case-soil-moisture",
- "run_id": "1049a72e6c4d1bd4",
- "generated_at": "2026-12-16T10:17:14+0800",
+ "run_id": "cca32ccb3765ac32",
+ "generated_at": "2026-12-16T10:30:35+0800",
  "status": "ok",
  "summary": "build deck: 7 pages, 2 layouts, evidence anchors 11, render ok",
  "deck": {
   "path": "<run>/out/deck.pptx",
   "exists": true,
   "bytes": 47323,
-  "sha256": "c9875f53db5383d3a4eea24d8f5ccb59dd6fbc6e3585c3a68f17617e39564c3a",
+  "sha256": "7975b99eec87d693b6670f6923af7041f930affc61464401631a5769dd2a6d33",
   "slides": 7,
   "title": "Two samples and one flight: a cheap soil-moisture survey",
   "language": "en",
@@ -322,7 +322,7 @@
     "kind": "ppt",
     "origin": "role decision",
     "bytes": 27538,
-    "sha256": "21f3783b3e8dac2daf8376dd5b2e32464a01e89b0e26de51c280f21bcd5ba3c2",
+    "sha256": "c3ea220a45fd25b6f7796ba534c194979409c5163d64c2f02594b8ce305dcc10",
     "exists": true
    },
    {
@@ -376,7 +376,7 @@
   },
   "plan_generated_by": null,
   "plan_slides": 7,
-  "recorded_at": "2026-12-16T10:17:14+0800"
+  "recorded_at": "2026-12-16T10:30:35+0800"
  },
  "run_context": {
   "entry_script": "C:/Users/22628/Downloads/dsh work/submission-ppt-710fbc72/scripts/run_case.py",
@@ -420,7 +420,7 @@
    "pdftoppm": true,
    "pdftotext": true
   },
-  "started_at": "2026-12-16T10:17:07+0800"
+  "started_at": "2026-12-16T10:30:23+0800"
  },
  "next_action": [],
  "artifacts": [
@@ -430,7 +430,7 @@
    "exists": true,
    "bytes": 47323,
    "description": "editable presentation",
-   "sha256": "c9875f53db5383d3a4eea24d8f5ccb59dd6fbc6e3585c3a68f17617e39564c3a"
+   "sha256": "7975b99eec87d693b6670f6923af7041f930affc61464401631a5769dd2a6d33"
   },
   {
    "name": "deck.pdf",
@@ -438,7 +438,7 @@
    "exists": true,
    "bytes": 179734,
    "description": "LibreOffice export used for the render checks",
-   "sha256": "ec00b2b3d8852ef7670a09437ac12c36d945681b41352fc954f73eaaf638652e"
+   "sha256": "8b95b8f35d8f7065d651c419621688c10d2c5e77ef486414ab36bbd94421d3eb"
   },
   {
    "name": "evidence_map.json",
@@ -493,7 +493,7 @@
    "exists": true,
    "bytes": 1157,
    "description": "plan gate report",
-   "sha256": "327b2b6cdc4bb6fe0cfa4afbfc471f72628f1a652cfc44fb2e59c7246bb3428e"
+   "sha256": "a7f46aa1ed5d95bc03b448a029abba3eb26c5c7bff3b8e234661f30d0f97bfa1"
   },
   {
    "name": "render_report.json",
@@ -501,7 +501,7 @@
    "exists": true,
    "bytes": 6058,
    "description": "render verification report",
-   "sha256": "d0e97ab68912c2433c085d12afa804404958c6c730c012cafc69059a139a7a1c"
+   "sha256": "57525dedab445b00f777b2fab9909535968cc80dc157d484dc4a2b330c4249f2"
   },
   {
    "name": "input_summary.json",
@@ -547,7 +547,7 @@
    "exists": true,
    "bytes": 15720,
    "description": "evidence digest used for planning",
-   "sha256": "cacfdb21190f229b3ebc3283c3b267c6dfcd326e33d7b65fdb8454ae9e740331"
+   "sha256": "dd806e780651785d8c06385b776b0dc874c1f61639aec8e91f4eb2610345d7b1"
   },
   {
    "name": "digest.md",
