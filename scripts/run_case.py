@@ -219,6 +219,10 @@ def run(case_path: str, work: str, out_dir: str, plan_path: str | None = None,
     bundle["run_context"] = context
     C.write_json(os.path.join(work, "case_bundle.json"), bundle)
 
+    # Evidence digest: makes the paper's evidence and constraints addressable
+    # before any page is planned (and lets an agent author a claim-first plan).
+    _stage("digest", lambda: autoplan.write_digest(bundle, work), log, errors)
+
     plan = None
     if plan_path and os.path.isfile(plan_path):
         plan = _stage("plan.load", lambda: C.read_json(plan_path), log, errors)
@@ -280,6 +284,19 @@ def run(case_path: str, work: str, out_dir: str, plan_path: str | None = None,
         C.write_json(os.path.join(work, "lint_report.json"), linted["report"])
     else:
         linted = {"report": {}}
+
+    if strict and (linted.get("report") or {}).get("errors"):
+        lint_errors = (linted.get("report") or {}).get("errors") or []
+        log.add("run.strict_blocked", errors=lint_errors[:8])
+        message = ("strict plan gate rejected the plan; /app/output was left unchanged. "
+                   "Fix /app/work/plan.json using /app/work/lint_report.json and re-run, "
+                   "or keep the step-1 baseline.")
+        return {"status": "blocked", "case_id": bundle.get("case_id"),
+                "message": message, "errors": lint_errors,
+                "next_action": ["read /app/work/lint_report.json",
+                                "fix or drop unverified bullets/quotes/claims in /app/work/plan.json",
+                                "re-run with --plan /app/work/plan.json --strict, or keep the baseline"],
+                "lint_report": os.path.join(work, "lint_report.json")}
 
     built = _stage("build", lambda: deck_build.build_deck(
         bundle, plan, work, {"min_body_pt": min_body_pt,
@@ -350,7 +367,9 @@ def main(argv=None) -> int:
         "deck": (result.get("deck") or {}).get("path"),
         "slides": (result.get("deck") or {}).get("slides"),
         "render": ((result.get("quality") or {}).get("rendering") or {}).get("status"),
-        "errors": [item.get("stage") for item in (result.get("errors") or [])],
+        "errors": [item.get("stage") or item.get("code")
+                   for item in (result.get("errors") or [])],
+        "message": result.get("message"),
         "next_action": result.get("next_action"),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=1))
