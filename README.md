@@ -41,6 +41,9 @@ quote/number/figure before building.
 | nothing is silently dropped | migration content recall plus picture/table/chart object counts; extra text boxes become bullets; extra objects become pages; `uncertainty[]` in `result.json` |
 | the result is contract-shaped | every `output_contract` field is echoed and listed in `contract_report.json`, unmapped fields included |
 | contract documents are honored | `/input` files named `execution-contract` / `schema` / `interface-example` are parsed for fields and listed with provenance |
+| input formats are not blocked by optional packages | DOCX is read with python-docx when available and with a stdlib zipfile/ElementTree fallback otherwise |
+| unusual templates and decks still work | 4:3 templates, templates with only two layouts, and text-box-only starting decks are handled and tested |
+| scanned PDFs have an honest path | if poppler + tesseract exist, pages are OCR'd; if not, the run fails with a `next_action` and never invents a deck |
 | failure is honest | no source material / missing dependency → `status: failed` with `next_action`, never an empty deck |
 
 ## Repository layout
@@ -85,20 +88,23 @@ required by this project's submission checklist.
 python scripts/selftest.py --base /tmp/deck_selftest
 ```
 
-Thirteen scenarios: build, migrate, reflow, no-template, CJK edge, deep/nested
+Eighteen scenarios: build, migrate, reflow, no-template, CJK edge, deep/nested
 contract, ambiguous template-vs-deck role, empty input (must end `failed` with
 `next_action`), a CLI run from an unrelated working directory, migration
 fidelity (text boxes, two tables, two pictures, native chart, two-line title),
 an agent-authored claim-first plan accepted under `--strict`, a blocked
 hallucinated plan that leaves the baseline untouched, and contract document
-discovery. The frontmatter YAML gate runs first. Expected result: `RESULT: PASS`.
+discovery, plus DOCX paper, 4:3 template, minimal-layout template,
+text-box-only deck, and scanned-PDF scenarios. The frontmatter YAML gate runs
+first. Expected result: `RESULT: PASS`.
 
 ## Changelog
 
 `CHANGELOG.md` records v0.2.0 (valid YAML frontmatter, absolute-path runtime card,
 `sys.path` bootstrap, emergency `result.json`, contract report, input manifest,
-honest `failed`) and v0.3.0 (evidence digest, claim-first planning,
-migration-fidelity fixes, contract document discovery, one-page summary).
+honest `failed`), v0.3.0 (evidence digest, claim-first planning,
+migration-fidelity fixes, contract document discovery, one-page summary) and
+v0.4.0 (DOCX fallback, OCR fallback, 4:3/minimal/textbox-only inputs).
 
 ## A note on honesty
 
