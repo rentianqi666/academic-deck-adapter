@@ -840,6 +840,18 @@ def read_paper(path: str, log, work: str | None = None) -> dict:
     }
     paper["sections"] = detect_sections(pages)
     paper["figures"], paper["tables"] = detect_captions(pages)
+    parsed_tables = parse_pipe_tables(pages)
+    for parsed in parsed_tables:
+        target = next((item for item in paper["tables"]
+                       if item.get("page") == parsed["page"] and not item.get("rows")), None)
+        if target is not None:
+            target["rows"] = parsed["rows"]
+        else:
+            number = str(len(paper["tables"]) + 1)
+            paper["tables"].append({
+                "label": "Table %s" % number, "number": number, "kind": "table",
+                "caption": "", "page": parsed["page"], "rows": parsed["rows"],
+            })
     paper["lang"] = detect_lang(full)
     meta = pdf_metadata(path, log) if ext == ".pdf" else {}
     paper["metadata"] = meta
@@ -852,7 +864,8 @@ def read_paper(path: str, log, work: str | None = None) -> dict:
             paper["authors"] = md_authors
     log.add("paper.read", path=os.path.basename(path), kind=paper["kind"],
             pages=len(pages), chars=len(full), sections=len(paper["sections"]),
-            figures=len(paper["figures"]), tables=len(paper["tables"]), lang=paper["lang"],
+            figures=len(paper["figures"]), tables=len(paper["tables"]),
+            parsed_table_rows=len(parsed_tables), lang=paper["lang"],
             title=paper["title"][:80])
     return paper
 
@@ -963,6 +976,38 @@ def detect_captions(pages: list) -> tuple:
                     "page": page["n"],
                 })
     return figures, tables
+
+
+def parse_pipe_tables(pages: list) -> list:
+    """Pipe-delimited tables (Markdown, or DOCX rows joined with ' | ')."""
+    tables = []
+    for page in pages:
+        block: list = []
+
+        def flush() -> None:
+            nonlocal block
+            if not block:
+                return
+            rows = []
+            for raw in block:
+                cells = [cell.strip() for cell in raw.strip().strip("|").split("|")]
+                if cells and all(re.fullmatch(r":?-+:?", cell or "-") for cell in cells):
+                    continue
+                if len(cells) >= 2 and any(cells):
+                    rows.append(cells)
+            if len(rows) >= 2:
+                tables.append({"page": page["n"], "rows": rows[:12]})
+            block = []
+
+        for line in (page.get("text") or "").splitlines():
+            stripped = line.strip()
+            if "|" in stripped and len([cell for cell in stripped.split("|")
+                                        if cell.strip()]) >= 2:
+                block.append(stripped)
+            else:
+                flush()
+        flush()
+    return tables
 
 
 # --------------------------------------------------------------------------- #
