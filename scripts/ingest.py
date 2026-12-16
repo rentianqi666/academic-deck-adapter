@@ -13,10 +13,12 @@ Output: <work>/case_bundle.json
 from __future__ import annotations
 
 import argparse
+import glob
 import io
 import json
 import os
 import re
+import tempfile
 
 import common as C
 
@@ -405,6 +407,53 @@ def _clean_page_text(text: str) -> str:
     return text.strip()
 
 
+OCR_CHARS_MIN = 80
+OCR_MAX_PAGES = 12
+
+
+def ocr_pdf_pages(path: str, work: str, log, max_pages: int = OCR_MAX_PAGES) -> list:
+    """Optional OCR fallback for PDFs without a text layer (pdftoppm + tesseract)."""
+    pdftoppm = C.which("pdftoppm")
+    tesseract = C.which("tesseract")
+    if not pdftoppm or not tesseract:
+        log.add("paper.ocr.unavailable", pdftoppm=bool(pdftoppm), tesseract=bool(tesseract))
+        return []
+    out_dir = os.path.join(work, "ocr")
+    C.ensure_dir(out_dir)
+    total = OCR_MAX_PAGES
+    try:
+        from pypdf import PdfReader  # type: ignore
+
+        total = len(PdfReader(path).pages)
+    except Exception:
+        total = OCR_MAX_PAGES
+    total = max(1, min(int(total or 1), max_pages))
+    prefix = os.path.join(out_dir, "ocrpage")
+    pages = []
+    for page_number in range(1, total + 1):
+        for stale in glob.glob(prefix + "*.png"):
+            try:
+                os.remove(stale)
+            except OSError:
+                pass
+        rendered = C.run([pdftoppm, "-png", "-r", "120", "-f", str(page_number),
+                          "-l", str(page_number), path, prefix], timeout=150)
+        files = sorted(glob.glob(prefix + "*.png"))
+        if rendered["rc"] != 0 or not files:
+            log.add("paper.ocr.page_render_failed", page=page_number, rc=rendered["rc"])
+            continue
+        result = C.run([tesseract, files[0], "stdout", "--psm", "3"], timeout=150,
+                       max_out=300000)
+        if result["rc"] != 0:
+            log.add("paper.ocr.page_tesseract_failed", page=page_number, rc=result["rc"])
+            continue
+        text = _clean_page_text(result["out"] or "")
+        pages.append({"n": page_number, "text": text, "source": "ocr:tesseract"})
+    log.add("paper.ocr", pages=len(pages), chars=sum(len(page["text"]) for page in pages),
+            max_pages=total)
+    return pages
+
+
 def _text_quality(pages: list) -> dict:
     """Score an extraction: headings found, junk tokens, prose-like density."""
     text = "\n".join(page.get("text") or "" for page in pages)
@@ -481,6 +530,38 @@ def pdf_pages(path: str, log) -> list:
     return pages
 
 
+def _docx_text_stdlib(path: str) -> list:
+    """Read word/document.xml with the standard library (no python-docx needed)."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+    def paragraph_text(node) -> str:
+        return "".join(part.text or "" for part in node.iter(word + "t"))
+
+    chunks = []
+    with zipfile.ZipFile(path) as archive:
+        root = ET.fromstring(archive.read("word/document.xml"))
+    body = root.find(word + "body")
+    if body is None:
+        return chunks
+    for child in list(body):
+        if child.tag == word + "p":
+            text = paragraph_text(child).strip()
+            if text:
+                chunks.append(text)
+        elif child.tag == word + "tbl":
+            for row in child.findall(word + "tr"):
+                cells = []
+                for cell in row.findall(word + "tc"):
+                    cells.append(" ".join(paragraph_text(par).strip()
+                                          for par in cell.findall(word + "p")).strip())
+                if any(cells):
+                    chunks.append(" | ".join(cells))
+    return chunks
+
+
 def docx_text(path: str, log) -> str:
     try:
         import docx  # type: ignore
@@ -490,10 +571,17 @@ def docx_text(path: str, log) -> str:
         for table in document.tables:
             for row in table.rows:
                 chunks.append(" | ".join(cell.text.strip() for cell in row.cells))
-        log.add("paper.text", engine="python-docx", paragraphs=len(chunks))
-        return "\n".join(chunks)
+        if chunks:
+            log.add("paper.text", engine="python-docx", paragraphs=len(chunks))
+            return "\n".join(chunks)
     except Exception as exc:
         log.add("paper.docx.error", error="%s: %s" % (type(exc).__name__, exc))
+    try:
+        chunks = _docx_text_stdlib(path)
+        log.add("paper.text", engine="zipfile+ElementTree", paragraphs=len(chunks))
+        return "\n".join(chunks)
+    except Exception as exc:
+        log.add("paper.docx.stdlib_error", error="%s: %s" % (type(exc).__name__, exc))
         return ""
 
 
@@ -703,12 +791,21 @@ def markdown_title_authors(raw: str) -> tuple:
     return title, authors
 
 
-def read_paper(path: str, log) -> dict:
+def read_paper(path: str, log, work: str | None = None) -> dict:
     ext = os.path.splitext(path)[1].lower()
     pages = []
     raw_md = ""
+    ocr_used = False
     if ext == ".pdf":
         pages = pdf_pages(path, log)
+        text_chars = sum(len(page.get("text") or "") for page in pages)
+        if text_chars < OCR_CHARS_MIN:
+            ocr_dir = work or tempfile.mkdtemp(prefix="deck_ocr_")
+            ocr_pages = ocr_pdf_pages(path, ocr_dir, log)
+            ocr_chars = sum(len(page.get("text") or "") for page in ocr_pages)
+            if ocr_chars > text_chars:
+                pages = ocr_pages
+                ocr_used = True
     elif ext == ".docx":
         text = docx_text(path, log)
         text = _clean_page_text(text)
@@ -728,7 +825,8 @@ def read_paper(path: str, log) -> dict:
         pages = [{"n": 1, "text": text, "source": "plain"}]
     if not pages or not any(p.get("text") for p in pages):
         return {"path": path, "pages": [], "full_text": "", "sections": [],
-                "figures": [], "tables": [], "chars": 0, "lang": "unknown"}
+                "figures": [], "tables": [], "chars": 0, "lang": "unknown",
+                "ocr_used": ocr_used}
     full = "\n\n".join(p["text"] for p in pages)
     paper = {
         "path": path,
@@ -738,6 +836,7 @@ def read_paper(path: str, log) -> dict:
         "full_text": full,
         "chars": len(full),
         "page_count": len(pages),
+        "ocr_used": ocr_used,
     }
     paper["sections"] = detect_sections(pages)
     paper["figures"], paper["tables"] = detect_captions(pages)
@@ -1309,7 +1408,7 @@ def build_bundle(case_path: str, work: str) -> dict:
         docs = sorted(docs, key=lambda item: -item["bytes"])
         if docs:
             paper_path = docs[0]["path"]
-    paper = read_paper(paper_path, log) if paper_path else {
+    paper = read_paper(paper_path, log, work=work) if paper_path else {
         "path": None, "pages": [], "full_text": "", "sections": [], "figures": [],
         "tables": [], "chars": 0, "lang": "unknown"}
 
