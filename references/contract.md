@@ -40,6 +40,17 @@ Everything discovered is written to `input_summary.json`, including
 `case_keys` (which keys the case actually had) and the rationale for the role
 decision, so an unexpected schema is visible rather than invisible.
 
+### Contract discovery
+
+Besides `case.json`, files in the case directory and `/input` whose names look
+like `execution-contract`, `contract`, `schema`, `interface-example`,
+`deliverable` or `output` are read for field declarations (JSON contract blocks,
+Markdown/text `field: description` lines and backticked identifiers). Their
+fields are merged into the requested contract, with per-field provenance in
+`contract_report.json.field_sources` and every source file listed under
+`documents`. An interface *example* that merely shows case inputs is ignored
+unless it contains an explicit `output_contract` / `required` / `fields` block.
+
 ## 2. Figure assets
 
 Preference order when a slide needs a figure:
@@ -69,6 +80,9 @@ showing the wrong figure is worse than showing a caption card.
      "id": "s03",
      "role": "title|section|content|two|picture",
      "title": "…",
+     "claim": "one-page claim (title may be edited to a claim sentence)",
+     "claim_support": {"status": "deterministic-extract|migrated-from-deck|agent-authored|title",
+                       "quotes": [{"page": 4, "section": "2 Methods", "quote": "…"}]},
      "subtitle": "…",
      "bullets": [{"text": "…", "level": 0, "evidence": [{"page": 4, "section": "2 Methods", "quote": "…"}]}],
      "columns": [{"title": "…", "bullets": [{"text": "…", "level": 0}]}],
@@ -76,7 +90,8 @@ showing the wrong figure is worse than showing a caption card.
      "figures": [{"ref": "Figure 3", "path": "…"}],
      "table": {"header": ["col"], "rows": [["cell"]], "note": "…"},
      "notes": "speaker script",
-     "evidence": [{"kind": "quote|figure|table|deck", "page": 4, "section": "…", "quote": "…", "ref": "Figure 2"}]
+      "source_slide": 4,
+      "evidence": [{"kind": "quote|figure|table|deck|chart", "page": 4, "section": "…", "quote": "…", "ref": "Figure 2"}]
    }
  ]
 }
@@ -93,6 +108,22 @@ Rules enforced by `plan_lint.py`:
   asset;
 * a table needs a header and at least one row to survive;
 * notes are generated when missing (claim + evidence pointer), never left empty.
+* every content page gets a `claim` (the title is a valid fallback) and
+  `claim_support.quotes` are verified with the same verbatim/number/figure gates
+  as bullet evidence;
+* `claim` longer than 110 characters is clipped and recorded;
+* generic titles (Background, Methods, Results, Discussion, …) are flagged by
+  `claim_like_rate`; the deterministic planner writes claim sentences instead.
+
+### Evidence digest and claim-first planning
+
+`run_case.py` writes `digest.json`/`digest.md` (and `digest.py` can be run on its
+own) before planning. The digest contains: paper identity, brief, contract
+fields, section list, bounded verbatim evidence sentences with page/section ids,
+two-digit number registry, figure/table registry, template layout inventory, and
+a migrated-deck outline. It is the only thing an agent should use to author or
+edit a plan: claim titles may be editorial summaries, bullets/numbers/quotes must
+come from the digest verbatim.
 
 The plan is rewritten in normalised form and saved again before the build, so
 `plan.json` in the output is exactly what produced the deck.
@@ -123,13 +154,18 @@ Canonical block (always present):
                  "preview_pages"},
    "evidence": {"anchors","unverified_anchors","verbatim_rate",
                 "paper_verbatim_rate","deck_traceable","numbers_checked",
-                "completeness","coverage"}
- },
- "evidence": {"map_path", "...counts"},
- "contract": {"source","requested_fields","satisfied_fields","unmapped_fields",
-              "raw_present","report_path"},
- "contract_echo": {"<field>": {"value": …, "mapped": true|false}},
- "contract_report_path": "…/contract_report.json",
+                "completeness","coverage","claims"}
+  },
+  "quality_summary": {"flat quality metrics; also written to quality_summary.json"},
+  "evidence": {"map_path", "...counts"},
+  "contract": {"source","requested_fields","satisfied_fields","unmapped_fields",
+               "raw_present","report_path","field_sources","documents"},
+  "contract_echo": {"<field>": {"value": …, "mapped": true|false}},
+  "contract_tree": {"nested echo of the declared contract shape"},
+  "contract_report_path": "…/contract_report.json",
+  "quality_summary_path": "…/quality_summary.json",
+  "evidence_summary_path": "…/evidence_summary.json",
+  "speaker_notes_path": "…/speaker_notes.md",
  "input_manifest": {"schema","case_path","case_sha256","mode","roles","task_md","files"},
  "plan_provenance": {"case_id","case_sha256","paper","template","starting_deck",
                      "plan_generated_by","plan_slides","recorded_at"},
@@ -153,17 +189,19 @@ Every key declared by the case under `output_contract` appears three times:
 3. inside `contract.satisfied_fields` / `contract.unmapped_fields`.
 
 The full mapping is also written to `contract_report.json`: the raw contract as
-received, every requested field, its value, its type, its mapped flag and the
-source field description. Nested contracts (object / array / `required` /
-`properties`) are flattened to field names; a field the mapper cannot recognise
-is kept in `result.json` as a key with `null` and listed under `unmapped`, never
-silently dropped. `satisfied_fields` only contains fields that were actually
-mapped.
+received, every requested field, its value, its type, its mapped flag, the
+source field description, per-field provenance (`field_sources`), the discovered
+contract documents and a nested `tree` echo that preserves the declared shape.
+Nested contracts (object / array / `required` / `properties`) are flattened to
+field names; a field the mapper cannot recognise is kept in `result.json` as a
+key with `null` and listed under `unmapped`, never silently dropped.
+`satisfied_fields` only contains fields that were actually mapped.
 
 ## 4.1 Honest status and next_action
 
 * `ok` — a deck was produced, the render check is `ok`, the plan gate raised no
-  errors, and there is no split/truncation/content loss/ambiguous role.
+  errors, there are no stage errors, and there is no split/truncation/content
+  loss/dropped object/ambiguous role.
 * `partial` — a deck exists but one of those checks degraded; `uncertainty` and
   `next_action` explain what to fix.
 * `failed` — no deck was produced **or** the case has no readable source material
@@ -174,12 +212,13 @@ mapped.
 `input_manifest.files` lists every resolved input with role, origin, size and
 SHA-256, so a reviewer can prove the output came from this case's files.
 
-Mapping is by name hints: `deck*|pptx|slide_path|file` → deck path,
-`pdf*|export*` → pdf path, `slide_count|pages|num_slides` → page count,
-`status` → status, `summary|abstract|description` → summary,
-`evidence|citation|source_map` → evidence map path, `render*` → render summary,
-`template|layout|master|theme` → template block, `uncertain*|limitation*` →
-uncertainty, `figure*|chart*` → figure page count, `notes*` → notes path,
+Mapping is by name hints: `deck*|pptx|editable_pptx|presentation*|slide_path|file`
+→ deck path, `pdf*|export*` → pdf path, `slide_count|pages|num_slides|page_count`
+→ page count, `status` → status, `summary|abstract|description` → summary,
+`evidence|citation|source_map|sources|page_evidence` → evidence map path,
+`render*|export_status` → render summary, `template|layout|master|theme` →
+template block, `uncertain*|limitation*` → uncertainty, `figure*|chart*|images`
+→ figure page count, `notes*|speaker_notes*|script` → speaker notes path,
 `font*|typeface*` → fonts. Unmatched fields are echoed as `null` and listed in
 `unmapped_fields` — never omitted.
 
