@@ -673,6 +673,9 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
     if not (bundle.get("paper") or {}).get("pages"):
         uncertainty.append("No readable paper text was found; content anchors are limited to "
                            "the deck or plan text.")
+    if (bundle.get("paper") or {}).get("ocr_used"):
+        uncertainty.append("Paper text was recovered with OCR (tesseract); verify numbers and "
+                           "quotes against the original PDF because OCR may misread symbols.")
     if (plan.get("meta") or {}).get("structure_fallback"):
         uncertainty.append("No section headings could be detected in the paper; pages use "
                            "positional titles (Overview/Approach/Evidence/Implications) over "
@@ -716,6 +719,9 @@ def finalize(bundle: dict, plan: dict, work: str, out_dir: str,
             actions.append("read /app/work/run_log.jsonl and result.json.errors for the failing stage")
             if not (bundle.get("paper") or {}).get("pages"):
                 actions.append("check that /input/case.json provides a readable paper or starting deck")
+                actions.append("if the paper is a scanned PDF without a text layer, ensure "
+                               "poppler and tesseract are installed (OCR fallback) or supply "
+                               "a text-based copy")
         else:
             if render_report.get("status") not in ("ok", None):
                 actions.append("render check is %s; install LibreOffice/poppler or re-run "
