@@ -34,7 +34,7 @@ self-test asserts mechanically.
 
 ## 2. Self-test expectations (`scripts/selftest.py`)
 
-The frontmatter YAML gate runs first. Thirteen scenarios, each in a temporary
+The frontmatter YAML gate runs first. Eighteen scenarios, each in a temporary
 directory, each with the same assertions plus scenario-specific ones.
 
 | scenario | what it proves | extra assertion |
@@ -52,6 +52,11 @@ directory, each with the same assertions plus scenario-specific ones.
 | `claim-plan` | hand-authored claim-first plan with `--strict` | strict lint has no errors, claim titles reach the ledger |
 | `strict-block` | hallucinated quote + `--strict` | run is `blocked`, lint names the failing check, baseline `result.json` hash unchanged |
 | `contract-doc` | `execution-contract.md` + `interface-example.json` beside the case | both discovered, doc-declared fields mapped, field source recorded |
+| `docx-paper` | DOCX written with the standard library | stdlib DOCX fallback reads the body; title extracted |
+| `template-4x3` | stock 4:3 template | deck slide size equals template; every page uses its layout |
+| `minimal-template` | template with only Title Slide + Title and Content | only those two layouts are used |
+| `textbox-deck` | starting deck made only of free text boxes | titles derived, content recall complete, no dropped objects |
+| `scanned-pdf` | image-only PDF | OCR path entered; OCR unavailable → honest failure with remedy |
 
 Common assertions on every scenario:
 
@@ -73,7 +78,7 @@ Common assertions on every scenario:
 * migration scenarios have no `dropped_objects`; build scenarios have
   `claim_like_rate ≥ 0.5`.
 
-Expected full run on a laptop without LibreOffice: all thirteen scenarios PASS, with
+Expected full run on a laptop without LibreOffice: all eighteen scenarios PASS, with
 `render.status: degraded` (the reason is recorded, not hidden). On an image with
 LibreOffice and poppler, `render.status` becomes `ok` and `previews/` is populated.
 
@@ -104,7 +109,7 @@ from an unrelated CWD; `requirements.txt` is missing.
 | method improvement (5) | font-metric fit ladder with a hard floor, split-before-truncate; anchor verification as a build gate; migration object-fidelity accounting |
 | innovation evidence (5) | `deviations.md` + `lint_report` show what was rejected and why, not just what was produced |
 | callability (3) | `run_case.py` one-liner, documented I/O, contract echo |
-| stability (4) | thirteen scenarios, deterministic plan/audit, guarded imports and finalize, stdlib emergency result, no network |
+| stability (4) | eighteen scenarios, deterministic plan/audit, guarded imports and finalize, stdlib emergency result, no network |
 | error handling (3) | missing template/paper (failed + next_action), corrupt file, no paper text, missing packages (failed), missing LibreOffice/poppler (partial), missing figure, CJK without fonts |
 | documentation (3) | `SKILL.md` + seven references + examples |
 | reusability (4) | scripts are stdlib+python-pptx only; the plan is plain JSON; the engine is template-agnostic |
