@@ -44,6 +44,9 @@ quote/number/figure before building.
 | input formats are not blocked by optional packages | DOCX is read with python-docx when available and with a stdlib zipfile/ElementTree fallback otherwise |
 | unusual templates and decks still work | 4:3 templates, templates with only two layouts, and text-box-only starting decks are handled and tested |
 | scanned PDFs have an honest path | if poppler + tesseract exist, pages are OCR'd; if not, the run fails with a `next_action` and never invents a deck |
+| paper tables are not ignored | Markdown/DOCX pipe tables become a table page with verbatim header and rows; header/caption is anchored as evidence |
+| every page claim is distinct | deterministic planning rejects near-duplicate claim titles across pages |
+| tables look like part of the template | header uses theme `accent1` with white bold text, rows are banded |
 | failure is honest | no source material / missing dependency → `status: failed` with `next_action`, never an empty deck |
 
 ## Repository layout
@@ -88,15 +91,15 @@ required by this project's submission checklist.
 python scripts/selftest.py --base /tmp/deck_selftest
 ```
 
-Eighteen scenarios: build, migrate, reflow, no-template, CJK edge, deep/nested
+Nineteen scenarios: build, migrate, reflow, no-template, CJK edge, deep/nested
 contract, ambiguous template-vs-deck role, empty input (must end `failed` with
 `next_action`), a CLI run from an unrelated working directory, migration
 fidelity (text boxes, two tables, two pictures, native chart, two-line title),
 an agent-authored claim-first plan accepted under `--strict`, a blocked
 hallucinated plan that leaves the baseline untouched, and contract document
 discovery, plus DOCX paper, 4:3 template, minimal-layout template,
-text-box-only deck, and scanned-PDF scenarios. The frontmatter YAML gate runs
-first. Expected result: `RESULT: PASS`.
+text-box-only deck, scanned-PDF and paper-table scenarios. The frontmatter YAML
+gate runs first. Expected result: `RESULT: PASS`.
 
 ## Changelog
 
@@ -104,7 +107,8 @@ first. Expected result: `RESULT: PASS`.
 `sys.path` bootstrap, emergency `result.json`, contract report, input manifest,
 honest `failed`), v0.3.0 (evidence digest, claim-first planning,
 migration-fidelity fixes, contract document discovery, one-page summary) and
-v0.4.0 (DOCX fallback, OCR fallback, 4:3/minimal/textbox-only inputs).
+v0.4.0 (DOCX fallback, OCR fallback, 4:3/minimal/textbox-only inputs), and
+v0.5.0 (paper tables, distinct claims, styled tables, fallback palette).
 
 ## A note on honesty
 
