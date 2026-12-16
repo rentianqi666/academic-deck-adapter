@@ -266,6 +266,8 @@ def run(case_path: str, work: str, out_dir: str, plan_path: str | None = None,
         action = [
             "check /input/case.json and /input/task.md for the paper/template paths",
             "ensure the paper (PDF/DOCX/TeX/Markdown) or the starting deck is readable",
+            "if the paper is a scanned PDF, install poppler + tesseract (OCR fallback) "
+            "or supply a text-based copy",
             "re-run: \"$PY\" \"%s/run_case.py\" --case /input/case.json "
             "--work /app/work --out /app/output" % SCRIPT_DIR,
         ]
